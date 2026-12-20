@@ -1,0 +1,1160 @@
+================================================================================
+SUGGESTION (সাজেশন) ECOSYSTEM — COMPLETE TECHNICAL & AI HANDOFF DOCUMENT
+================================================================================
+Generated Date      : 2026-12-09
+Workspace Root      : /app/applet (multi-module Gradle project: :app + :admin)
+Platform            : Android (Kotlin + Jetpack Compose + Material 3) + Firebase + Node.js Proxy
+Default Language    : Bengali (bn) with full English (en) localization
+Developer Brand     : মো: শরফুজ্জামান ওয়াসিক (Md. Sharfuzzaman Wasik)
+                      Website: mqssd.com | Contact: mdsharfuzzamanwasik@gmail.com
+Primary Purpose     : Complete, self-contained technical briefing so any AI
+                      coding agent (Gemini, Claude, GPT, Cursor, Copilot) or
+                      Android engineer can understand the full project history,
+                      architecture, database schema, security rules, Firebase
+                      setup, build/test commands, and strict invariants without
+                      prior conversation context.
+
+SECURITY NOTE: This document intentionally omits private keys, student/admin
+passwords, third-party API keys, keystore passwords, and service account JSONs.
+All identifiers below (Project ID, App IDs, Database ID, SHA-1/SHA-256) are
+standard non-secret Android/Firebase public identifiers.
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1.  EXECUTIVE SUMMARY & PROJECT IDENTITY
+2.  COMPLETE CHRONOLOGICAL HISTORY (USER REQUESTS & EVERYTHING BUILT/FIXED)
+3.  TECH STACK, BUILD TOOLCHAIN & EXACT DEPENDENCY VERSIONS
+4.  FIREBASE, FIRESTORE, SIGNING & APP CHECK CONFIGURATION
+5.  COMPLETE FIRESTORE DATABASE SCHEMA (ALL 19 COLLECTIONS)
+6.  FIRESTORE SECURITY RULES MATRIX & VALIDATION CONSTRAINTS
+7.  STUDENT APP (:app) — ARCHITECTURE, FEATURES & COMPLETE FILE MAP (51 FILES)
+8.  ADMIN APP (:admin) — ARCHITECTURE, FEATURES & COMPLETE FILE MAP (31 FILES)
+9.  BACKEND NODE.JS SERVICES (sohocor-proxy & disconnect-legacy-sessions.js)
+10. LOCAL STORAGE, ENCRYPTION & SECURITY MODEL
+11. TYPOGRAPHY, COLOR SYSTEM, ADAPTIVE ICONS & UI POLISH
+12. VERIFIED TESTS, BUILD COMMANDS & APK / ZIP OUTPUT LOCATIONS
+13. KNOWN LIMITATIONS, MINOR WARNINGS & PLAY STORE RELEASE CHECKLIST
+14. STRICT INVARIANTS ("DO NOT BREAK" RULES FOR THE NEXT AI)
+
+================================================================================
+1. EXECUTIVE SUMMARY & PROJECT IDENTITY
+================================================================================
+This repository contains TWO production-ready native Android apps sharing a
+single Firebase project and a single named Firestore Enterprise database, plus
+an optional vendor-independent Node.js AI failover proxy and a non-destructive
+legacy session disconnect script.
+
+Module A — Student App (:app)
+  - Launcher Name (bn) : সাজেশন
+  - Launcher Name (en) : Suggestion
+  - Application ID     : com.aistudio.sajestionstudent.rqnzkm
+  - Namespace          : com.example  (DO NOT CHANGE; keeps R class & folders)
+  - Version            : 1.2 (versionCode = 2)
+  - Source Size        : 51 Kotlin files (~36,700+ lines) + 3 unit test files
+  - Core Purpose       : Secure encrypted offline PDF library & reader
+                         (Google Tink StreamingAEAD + FLAG_SECURE scoped only to
+                         PDF reader), single-device bound student login, video
+                         lesson player, smart Study Progress & Analytics system,
+                         and "Sohocor AI (সহচর AI)" hybrid study tutor with
+                         RAG, native PDF attachment reading, LaTeX math,
+                         flowcharts, charts, tables, diagrams, & image gen.
+
+Module B — Admin App (:admin)
+  - Launcher Name (bn) : সাজেশন অ্যাডমিন
+  - Launcher Name (en) : Suggestion Admin
+  - Application ID     : com.aistudio.sajestionadmin.vmqtrp
+  - Namespace          : com.example  (DO NOT CHANGE)
+  - Version            : 1.2 (versionCode = 2)
+  - Source Size        : 31 Kotlin files (~15,380 lines) + 4 test files
+  - Core Purpose       : Admin control panel protected by Firebase Email/Pass +
+                         /admins/{uid} marker + 6-digit PIN + optional Biometric
+                         (30s background relock). Manages Subjects, Google Drive
+                         PDFs (with live Drive link/page/size verifier), Student
+                         accounts & single-device binding (including 1-tap bulk
+                         legacy device unlink), Community & Important Links, and
+                         Sohocor AI Knowledge Studio (Drive PDF OCR/indexing,
+                         YouTube video/playlist/channel, Website crawler, manual
+                         notes, per-source instructions, model/hybrid routing
+                         settings, and admin-only multi-provider API key pool).
+
+Module C — Backend Services (/backend)
+  1. backend/sohocor-proxy/
+     - Zero-framework Node.js >=20 HTTP + SSE streaming proxy (`firebase-admin`
+       only dependency).
+     - Reads admin-only `/ai_api_keys` using Admin SDK so students NEVER see API
+       keys. Supports OpenAI-compatible (OpenAI, OpenRouter, Groq, DeepSeek,
+       Together, Mistral), Anthropic Claude, and Gemini REST.
+     - Route-pool priority sorting (`all`, `chat`, `reasoning`, `math`, `vision`)
+       with cross-pool rescue, automatic cooldown on HTTP 429/402, daily quotas,
+       SSRF DNS/private-IP protection, and secret redaction.
+  2. backend/scripts/disconnect-legacy-sessions.js
+     - Non-destructive CLI script (dry-run by default) to revoke Firebase Auth
+       refresh tokens and optionally clear `deviceId`/`deviceModel`/`deviceType`
+       /`deviceBoundAt` on `/students/{uid}` so legacy installs re-authenticate
+       without deleting ANY account, UID, PDF, password, or study record.
+
+Root Project Metadata (/metadata.json)
+  - name              : "সাজেশন" (synced with app/src/main/res/values/strings.xml)
+  - description       : "সাজেশন — নিরাপদ অফলাইন PDF রিডার, স্টাডি প্রোগ্রেস অ্যানালিটিক্স, ভিডিও প্লেয়ার ও সহচর AI স্টাডি অ্যাপ"
+  - majorCapabilities : ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]  (CRITICAL: NEVER REMOVE)
+  - settings.gradle.kts: rootProject.name = "Suggestion", include(":app", ":admin")
+
+================================================================================
+2. COMPLETE CHRONOLOGICAL HISTORY (USER REQUESTS & EVERYTHING BUILT/FIXED)
+================================================================================
+Below is the complete end-to-end chronology of everything the user requested
+and everything implemented, upgraded, and fixed across the entire project:
+
+Phase 1 — Core Student PDF Reader & Admin App Foundation
+  - Built multi-module Android project (:app Student + :admin Admin) with
+    Firebase Auth and Cloud Firestore (named DB).
+  - Implemented admin-issued student username/password login
+    (`<username>@students.sajestion.app`) with atomic Firestore transaction
+    binding to `Settings.Secure.ANDROID_ID` (single-device enforcement).
+  - Added 30-day offline grace window (`AppConfig.OFFLINE_GRACE_DAYS = 30L`).
+  - Implemented Google Drive PDF downloader (`PdfDownloader.kt`) supporting up
+    to 250 MB files, confirm-token bypass, progress throttling (100ms), and
+    encrypted storage via Google Tink `AES256_GCM_HKDF_4KB` StreamingAEAD.
+  - Built native `PdfRenderer`-based `PdfReaderScreen.kt` with zoom/pan, high-res
+    tiled region rendering (`RenderedPdfRegion`), LRU bitmap cache (72 MB), page
+    jump, resume-reading tracking, and `FLAG_SECURE` scoped strictly to the PDF
+    reader screen via `LocalSecureScreenRegistry` (screenshots allowed elsewhere).
+  - Built bilingual localization (`values/` Bengali default, `values-en/` English),
+    Light/Dark/System themes, local profile avatar photo picker (zero-permission
+    Android Photo Picker), Terms & About Developer screens, FAQ, Community links,
+    Important Links, and Pomodoro / Exam Target study tools.
+  - Built in-app video playback suite (`VideoPlayerScreen.kt`,
+    `CustomYouTubePlayer.kt`, `DirectVideoPlayer.kt`) supporting YouTube embeds,
+    playback speed, captions, direct video streaming, and Chrome Custom Tabs.
+  - Added optional Google Account linking (`GoogleAccountSetup.kt`) using
+    Jetpack Credential Manager (`GetSignInWithGoogleOption`) that calls
+    `currentUser.linkWithCredential(...)` to preserve the student's existing UID.
+  - Fixed branding typo (`Sajestion` -> `Suggestion`) across English strings,
+    settings.gradle.kts, and export folders (keeping internal Kotlin package/class
+    names & `applicationId` unchanged for update compatibility).
+
+Phase 2 — Sohocor AI (সহচর AI) Major Upgrade & Hybrid Multi-API System
+  - User reported:
+    1) Sohocor AI was too slow on simple questions and errored on complex/long
+       thinking questions.
+    2) Formatting/explanations were disorganized; flowcharts were not rendered
+       cleanly.
+    3) AI could not answer app questions (developer name, app purpose) or
+       navigate the student to in-app pages ("আমাকে অমুক পেজে নিয়ে যাও").
+    4) User wanted a hybrid multi-API system: assign smart/fast/math models and
+       multiple fallback API keys (when one quota runs out, automatically switch
+       to the next) plus separate keys dedicated to math.
+    5) English typography looked unbolded and oversized compared to Bengali.
+    6) Video player screen felt overly cluttered ("হাফিজ হাফিজ" / noisy UI).
+    7) Sohocor chat input bar looked taller/misaligned compared to the circular
+       left (+) and right (send) buttons.
+  - Implemented:
+    - Hybrid Task Router (`SohocorQueryRouter.kt`): classifies prompts into
+      `GENERAL_FAST` (`chat`), `MATH_SCIENCE` (`math`), `DEEP_REASONING`
+      (`reasoning`), and `VISION_PDF` (`vision`). Skips unnecessary Firestore RAG
+      fetches on greetings/small-talk/navigation for instant replies.
+    - Built-in App Knowledge & Navigation Intents: recognizes 16 in-app
+      destinations (`home`, `subjects`, `offline`, `pomodoro`, `set_target`,
+      `study_progress`, `settings`, `about_developer`, `about_app`, `terms`,
+      `community`, `important_links`, `contact`, `faq`, `premium`, `menu`) in
+      Bengali, Banglish, and English, and renders clickable in-chat navigation
+      action cards.
+    - Multi-tier `AiSettings` fields: `fastModel` (`gemini-3.5-flash-lite`,
+      `ThinkingLevel.MINIMAL`), `mathModel` (`gemini-4-hydrogen`,
+      `ThinkingLevel.LOW`), `primaryModel` (`gemini-4-hydrogen`),
+      `fallbackModel` (`gemini-3.5-flash-lite`), `hybridRoutingEnabled`.
+      NOTE: `gemini-4-hydrogen`, `gemini-3.8-flash`, and `gemini-4-argon` REJECT
+      `ThinkingLevel.MINIMAL` (HTTP 400); `thinkingLevelForTextModel()` enforces
+      `LOW` for them and `MINIMAL` only for `gemini-3.5-flash-lite`.
+    - Stream watchdog & partial recovery in `SohocorStudentRepository.kt`:
+      first-token timeouts (28s fast / 58s smart / 75s PDF), chunk idle timeout
+      38s, max total 160s, preserves partial replies >= 180 chars on transient
+      interruptions (`429`/`503`/`504`/quota/overloaded) instead of throwing away
+      generated text.
+    - Native PDF attachment support: sends full PDF inline (`application/pdf`,
+      up to 18 MB) directly to Gemini; for PDFs >18 MB renders up to 6 targeted
+      pages (`PdfRenderer`) including neighbor pages. Auto-downloads library PDFs
+      on demand when a student asks about a PDF code or attaches a book.
+    - Rich Presentation Engine (`RichPresentationParser.kt`,
+      `RichPresentationRenderer.kt`, `RichVisualCards.kt`,
+      `SohocorMathRenderer.kt`): structured cards, callouts, comparison tables,
+      native LaTeX/math rendering, interactive/styled flowcharts, bar/line/pie
+      charts, step-by-step CQ/MCQ solution blocks, clickable source citations,
+      and diagram/image generation (`gemini-nano-banana-2.1` or proxy `/v1/image`).
+    - Multi-Provider Failover Key Pool (`ai_api_keys` collection, admin-only):
+      added `routePool` enum (`all`, `chat`, `reasoning`, `math`, `vision`) across
+      Admin UI (`SohocorApiKeyPoolSection.kt`), `firestore.rules`, and Node.js
+      proxy (`backend/sohocor-proxy/index.js`) with vendor presets for OpenAI,
+      OpenRouter, Groq (Fast), DeepSeek, DeepSeek Reasoner (Math), Together AI,
+      Mistral, Anthropic Claude, and Gemini REST.
+    - Balanced Bengali + English typography (`Type.kt` with bundled
+      `plus_jakarta_sans.ttf` so English weight and optical scale match Bengali).
+    - Simplified & cleaned up `VideoPlayerScreen.kt` layout.
+    - Vertically aligned Sohocor chat composer pill with circular `+` and Send
+      buttons (uniform height, clean touch targets >= 48dp).
+
+Phase 3 — Firebase Provisioning & App Check Initial Setup
+  - User reported "Ai not running" with screenshot showing App Check error banner.
+  - Provisioned Firebase (`gen-lang-client-0951613799`, project number
+    `674443098770`) with Firestore Enterprise named DB
+    `ai-studio-android-89221929-a83e-41ad-9c65-6b860d07600c`, Firebase Auth,
+    Firebase AI Logic, and Firebase App Check (reCAPTCHA Enterprise + Debug).
+  - User accepted Firebase terms in UI consent flow.
+
+Phase 4 — Final Production-Ready Student Update (Comprehensive Bengali Brief)
+  - User submitted a detailed release brief + custom Sohocor AI mascot robot logo
+    (`file_000000006ffc8211a8788c32ce266bca.png` -> `res/drawable/sohocor_ai_logo.png`
+    in both `:app` and `:admin` via `SohocorAiLogo.kt`).
+  - Implemented **Smart Study Progress & Analytics System**
+    (`StudyTrackerStore.kt`, `StudyAnalyticsEngine.kt`, `StudyProgressScreen.kt`,
+    `StudyProgressCharts.kt`):
+    - Automatic PDF foreground study session tracking (starts when PDF opens,
+      pauses immediately when app goes to background via `onPause`/lifecycle,
+      resumes on return, saves session on close).
+    - Separates **Total Open Time** vs **Actual Active Study Time**.
+    - Tracks multiple activity types (`StudyActivityType`: PDF reading, Subject &
+      Chapter breakdown, Quiz/Test sessions, Sohocor AI study chats, Video lessons,
+      Pomodoro focus, general foreground app time).
+    - Reports for Daily, Weekly, and Monthly periods (`StudyReportPeriod`).
+    - Subject-wise & chapter-wise analytics (most-studied & least-studied subjects).
+    - Week-over-week comparison (`WeekComparison`: percentage increase/decrease).
+    - Daily & weekly Study Goals with Goal Completion Percentage.
+    - Activity heatmap (`HeatmapCell`) & Study Streak (`StudyStreakInfo`).
+    - Smart contextual Bengali/English coaching advice (`SmartStudyAdvice` with
+      tone & one-tap action buttons: e.g., low-time subject alert, goal
+      encouragement, positive weekly improvement praise, study balance hint).
+    - Interactive charts drawn natively with Compose Canvas (`StudyProgressCharts.kt`).
+  - Integrated custom Sohocor AI logo across bottom nav tab, chat top bar, empty
+    states, and admin Knowledge Studio quick actions.
+  - Re-enabled production authentication (`ENABLE_DEV_AUTH_BYPASS = false`) on
+    Student app. (Student app uses one-time username/password login without PIN
+    relock friction, with live server revocation watcher + 30-day offline grace.)
+  - Replaced legacy white system-bar gap issues with full edge-to-edge theming
+    (`values/themes.xml`, `values-v29/themes.xml`, `values-v31/themes.xml`,
+    `isStatusBarContrastEnforced = false`, `isNavigationBarContrastEnforced = false`).
+  - Added legacy non-destructive session disconnect script
+    (`backend/scripts/disconnect-legacy-sessions.js`).
+
+Phase 5 — Admin App (:admin) Production Parity Upgrade
+  - Upgraded `:admin` to match `:app`'s visual polish and production security:
+    - Edge-to-edge dark system bars (`themes.xml`, `values-v29`, `values-v31`,
+      `MainActivity.kt` contrast-scrim opt-out).
+    - Seamless adaptive launcher icon (`admin_app_icon_fg.png` 432x432, `#1B2441`
+      background, all `mipmap-*` densities regenerated).
+    - Harmonized royal navy (`#0A1D42`), royal blue (`#0D56D9` light / `#60A5FA`
+      dark), and warm gold authority accent (`#E5A335`).
+    - Added `AdminSplashScreen` + upgraded `AdminLoginScreen`.
+    - Upgraded `ContentTabScreen` with summary gradient card, Live Sync badge,
+      and 3 quick actions featuring `SohocorAiLogo`.
+    - Upgraded `UsersTabScreen` with live-count status filter chips (`ALL`,
+      `BOUND`, `UNBOUND`, `DISABLED`) and 1-tap non-destructive bulk legacy
+      device unlink (`disconnectAllBoundStudentDevices()`).
+    - Upgraded `AdminSettingsScreen` with system info card and debug-only App
+      Check debug token dialog.
+    - Fixed deprecated `Icons.Outlined.PlaylistPlay` ->
+      `Icons.AutoMirrored.Outlined.PlaylistPlay` in `SohocorAdminScreens.kt`.
+    - Re-enabled production auth (`ENABLE_DEV_AUTH_BYPASS = false`, email/pass +
+      6-digit PIN + optional Biometric + 30s background relock).
+
+Phase 6 — Root-Cause Fix for Physical Phone App Check Error
+  - User shared screenshot (`Screenshot_20261208-172839.png`) from sideloaded
+    `app-debug.apk` on a real phone: `Firebase App Check token is invalid.`
+  - Root Cause discovered:
+    1) Sideloaded debug APK does NOT receive the AI Studio emulator's launch
+       Intent extra (`FIREBASE_APPCHECK_DEBUG_TOKEN`), so it fell back to
+       `RecaptchaAppCheckProviderFactory` which fails on sideloaded debug builds.
+       Firebase SDK masks failed tokens with a dummy placeholder token, hiding
+       the real underlying rejection reason.
+    2) Firebase's built-in `DebugAppCheckProvider` is a component singleton with
+       a cached `private final Task<String> debugSecretTask` — saving a new debug
+       token at runtime without force-stopping the app left the old unregistered
+       secret cached in memory!
+  - Fix implemented in BOTH `:app` and `:admin` (`AppCheckInitializer.kt`):
+    - Preserved official `DebugAppCheckProviderFactory.getInstance()` +
+      synchronous `.commit()` when `FIREBASE_APPCHECK_DEBUG_TOKEN` intent extra
+      is injected (100% compatible with AI Studio Streaming Emulator).
+    - Added strictly `BuildConfig.DEBUG`-only `ManualDebugAppCheckProviderFactory`
+      (non-singleton) that exchanges the saved token directly against Firebase's
+      official endpoint:
+      `https://firebaseappcheck.googleapis.com/v1/projects/{project}/apps/{appId}:exchangeDebugToken?key={apiKey}`
+      with `X-Android-Package` and SHA-1 `X-Android-Cert` headers + `parseAppCheckTtlMillis`.
+    - Added `verifyAppCheckTokenNow(context, forceRefresh, timeoutMs)` returning
+      `AppCheckVerifyResult(success, mode, detail)` + `getFirebaseAppCheckConsoleUrl`.
+    - Upgraded `AppCheckDebugTokenDialog.kt` with live Firebase verification
+      spinner, inline error detail card, auto-close + auto-retry chat on success,
+      and 1-tap `Firebase Console খুলুন` button (auto-copies token to clipboard).
+    - Updated `SohocorChatViewModel.kt` to probe `verifyAppCheckTokenNow` on App
+      Check errors and show `[mode] <real detail>`.
+    - Added `override fun onNewIntent(...)` forwarding `configureAppCheck(this, intent)`
+      in both `app/MainActivity.kt` and `admin/MainActivity.kt`.
+    - Added unit test verifying debug token validator & TTL parser edge cases.
+
+Phase 7 — APK Distribution & Standalone Android Studio Exports
+  - Because the user had trouble locating APKs inside build directories, APKs
+    were copied to convenient, clearly named paths (all verified identical by
+    SHA-256) and exported as two standalone Android Studio projects + ZIPs in
+    `EXPORT_ANDROID_STUDIO/`.
+
+Phase 8 — Final Database, Security Rules, Config Audit & AI Handoff (2026-12-08)
+  - Audited all 19 Firestore collections against all Kotlin repositories and
+    Node.js backend writes (1:1 parity confirmed; zero default-DB calls).
+  - Updated `/firebase-blueprint.json`:
+    - Added proper `AdminMarker` entity and pointed `/admins/{uid}` to it
+      (previously referenced `#/entities/Subject`).
+    - Added `fastModel`, `mathModel`, `hybridRoutingEnabled` to `AiSettings`.
+    - Added `routePool` (`enum: ["all", "chat", "reasoning", "math", "vision"]`)
+      to `AiApiKey`.
+  - Tightened `/firestore.rules` to full production zero-trust:
+    - Removed temporary dev-bypass open reads (`allow list: if true;`) on
+      `subjects`, `files`, `subjectLinks`, `importantLinks`, `links`,
+      `ai_settings/global`, `ai_knowledge_sources`, `ai_source_instructions`,
+      `ai_pdf_documents`, `ai_pdf_pages`, `ai_questions`, and `ai_embeddings`.
+    - All 12 collections now require `isAdmin() || isActiveStudent()` for both
+      `get` and `list`. All writes remain strictly `isAdmin()`.
+    - Verified via static audit that EVERY Firestore listener in `:app` and
+      `:admin` starts only after `AuthStage.Unlocked`.
+  - Updated `/firestore.test.js` for zero-trust read denial (unauth & inactive
+    student) plus coverage for `fastModel`, `mathModel`, `hybridRoutingEnabled`,
+    and `routePool` enum validation. All 8/8 rules unit tests PASSED against the
+    real Firestore emulator on `127.0.0.1:8085`.
+  - Deployed updated `/firestore.rules` live via `fax.DeployRules` -> SUCCEEDED.
+  - Added `/backend/sohocor-proxy/.env.example` (safe placeholder env vars).
+  - Updated `/metadata.json` description (preserving `name: "সাজেশন"` and
+    `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`).
+  - Updated outdated `README.txt` inside both `EXPORT_ANDROID_STUDIO` standalone
+    projects (corrected old dev-auth-bypass note).
+  - Generated this `/PROJECT_COMPLETE_HANDOFF.txt` and synced all updated configs
+    and handoff doc into both standalone exports.
+
+Phase 9 — Nested Folders + Custom Icons + Multi-Provider AI Router Upgrade (2026-12-09)
+  - Nested Subject Folders & Custom PNG/Preset Icon Picker (`folders` collection,
+    `CustomIconComponents.kt` in both `:app` and `:admin`, `folderId` on files/links).
+  - Centralized Multi-Provider Backend AI Router (`backend/sohocor-proxy/` split
+    into modular `router.js`, `providers.js`, `metrics.js`, `index.js`, `router.test.js`):
+    - Supports Google Gemini REST, Groq API, OpenRouter API, Cloudflare Workers AI,
+      Anthropic Claude, and any OpenAI-compatible provider (plus backend env secrets).
+    - Intelligent task-based routing categories: `talking` (General/Fast),
+      `math` (Advanced Mathematics), `physics` (Science: Physics/Chemistry/Biology),
+      `programming` (Python/Code/Debugging), `large_docs` (Large PDFs & Vision),
+      and `reasoning` (Deep multi-step).
+    - Mid-stream failover & duplicate prevention: emits SSE `data: {"reset":true}\n\n`
+      on mid-stream failures before retrying the next healthy provider; backoff cooldown
+      without switching on auth/4xx permanent config errors.
+    - Full telemetry & atomic per-student quotas: tracks input/output/total tokens,
+      RPM, RPD, daily quota, remaining quota, error rate, and latency per key in
+      `/ai_provider_stats/{keyId}`, plus per-student overrides (`/ai_student_limits/{uid}`
+      and `/ai_student_usage/{uid_dayKey}`), `GET /health`, `GET /v1/admin/telemetry`,
+      and `POST /v1/admin/test-key`.
+  - Zero Client-Side API Keys Security Hardening:
+    - Removed `DirectMultiAiClient.kt` and all student reads of `/ai_api_keys` from `:app`.
+    - Updated `firestore.rules` & `firebase-blueprint.json`: `/ai_api_keys` is 100%
+      admin-only (`isAdmin()`); `/ai_provider_stats` & `/ai_student_limits` are
+      admin-managed; deployed live via `fax.DeployRules` and verified 9/9 passing in
+      `firestore.test.js`.
+  - Clean & Simple Admin API Management (`:admin`):
+    - Uncluttered quick-add presets (Groq Talking/8B, Cloudflare Workers AI, Gemini
+      PDF/Math, OpenRouter Coding/Auto, DeepSeek Science, GPT-4o, Claude Sonnet).
+    - Pool assignment (`ALL`, `TALKING`, `MATH`, `PHYSICS`, `PROGRAMMING`, `LARGE_DOCS`,
+      `REASONING`), priority reordering, health/quota bars, 1-tap backend `/health` test,
+      and per-student daily limit manager sheet.
+  - Student App (`:app`) Task Mode Chips & Favorite AI App Bridge:
+    - Composer top bar adds 1-tap task override chips (`Auto`, `Talking ⚡`, `Math ∑`,
+      `Science ⚛️`, `Coding </>`, `Deep`) while preserving the 3-option `+` sheet.
+    - `ExternalAiBridge.kt` & `SettingsScreen.kt` let students pick a Favorite AI App
+      (`ChatGPT`, `Claude`, `Perplexity`, `Gemini`, `Copy Only`) and open prompts from
+      Sohocor messages, error banners, or PDF codes with 1 tap (auto-copied to clipboard).
+
+Phase 10 — v1.2 Release Polish: Home Folder UX, LaTeX & Table Rendering, & Animations
+  - Bumped both `:app` and `:admin` to `versionCode = 2`, `versionName = "1.2"`
+    (including localized `version_label` strings and `SohocorRagEngine` prompt version).
+  - Admin Folder Creation Accessibility & Error Reporting (`:admin`):
+    - Added side-by-side `+ নতুন ফোল্ডার` button directly on `ContentTabScreen` beside
+      `+ নতুন বিষয়` via `CreateFolderFromHomeBottomSheet` (subject selector + optional
+      parent folder hierarchy selector + custom icon/PNG picker).
+    - Displayed per-subject folder counts on subject cards and detailed Firestore error
+      diagnostics in `AdminRepository.saveFolder`.
+  - LaTeX & Markdown Table Rendering Fixes (`:app`):
+    - Added `LatexMathParser.splitPlainAndBareLatex()` to extract bare LaTeX equations
+      while keeping surrounding Bangla/English prose spacing intact (`appendPlainWithBareLatex`).
+    - Upgraded `\mathrm`, `\operatorname`, `\textbf`/`\mathbf`, `\textit`/`\mathit`,
+      unbraced `\frac12`, `\xrightarrow`/`\xleftarrow`, `\overbrace`/`\underbrace`,
+      `\AA`, `\textdegree`, and `\ce{...}` ion/reaction rendering.
+    - Normalized accidental double-escaped delimiters, mid-line closing `$$` trailing prose,
+      inline `\begin{aligned}...\end{aligned}` blocks, and embedded `$$...$$` display strips
+      inside `BulletList` items.
+    - Rewrote `MarkdownTableCard` with `SubcomposeLayout` for aligned uniform column widths,
+      14dp horizontal cell padding (preventing left-edge column clipping), full-width striped
+      rows, and `MathNodeRow` stacked fractions inside table cells.
+  - Smooth Jetpack Compose UI & Card Animations (`:app`):
+    - Added breathing orb pulse on welcome logo, animated 3-dot bouncing thinking indicator,
+      `AnimatedVisibility` banners, spring-scaled/tinted Send button, `LazyColumn`
+      `animateItem()` transitions, spring `CollapsibleDetailsCard` chevron + expand, animated
+      chart canvas reveals (`InteractiveChartCard`), and animated green check-icon copy
+      confirmations across Math, Table, Code, Flowchart, SVG, and full-response cards.
+
+================================================================================
+3. TECH STACK, BUILD TOOLCHAIN & EXACT DEPENDENCY VERSIONS
+================================================================================
+Source of truth: `/gradle/libs.versions.toml`, `/build.gradle.kts`,
+`/app/build.gradle.kts`, `/admin/build.gradle.kts`, `/gradle.properties`
+
+Build Toolchain:
+  - Android Gradle Plugin (AGP) : 9.1.1 (built-in Kotlin support)
+  - Gradle Wrapper              : 9.3.1
+  - Kotlin                      : 2.4.21 (Compose plugin: `kotlin-compose`)
+  - KSP                         : 2.3.5
+  - Java Compatibility          : JavaVersion.VERSION_11 (JDK 17+/21 recommended for Gradle)
+  - compileSdk                  : 36.1 (`version = release(36) { minorApiLevel = 1 }`)
+  - targetSdk                   : 36
+  - minSdk                      : 26 (Android 8.0 Oreo+)
+  - Secrets Gradle Plugin       : 2.0.1 (reads `.env`, defaults `.env.example`,
+                                  ignores `FIREBASE_APPCHECK_DEBUG_TOKEN`)
+  - Google Services Plugin      : 4.5.0 (`MissingGoogleServicesStrategy.WARN`)
+  - Release Minification        : `isMinifyEnabled = true`, `isCrunchPngs = false`
+                                  (`proguard-rules.pro` keeps `@Keep`, models,
+                                  Tink protobuf classes, and `@JavascriptInterface`)
+  - `dependenciesInfo`          : `includeInApk = false`, `includeInBundle = true`
+  - Gradle JVM Args             : `-Xmx4g -Dfile.encoding=UTF-8`
+                                  (parallel=true, caching=true, config-cache=true,
+                                  nonTransitiveRClass=true, workers.max=4,
+                                  kotlin.compiler.execution.strategy=in-process)
+
+Active Runtime Libraries (shared across `:app` and `:admin` unless noted):
+  - Jetpack Compose BOM         : 2024.09.00 (UI, Graphics, Material3, Tooling,
+                                  Material Icons Core & Extended)
+  - AndroidX Core KTX           : 1.18.0
+  - Activity Compose            : 1.10.1
+  - Lifecycle KTX / VM / Compose: 2.8.7
+  - Navigation Compose          : 2.8.9
+  - Biometric                   : 1.1.0 (`androidx.biometric`)
+  - Kotlin Coroutines           : 1.10.2 (`core` & `android`)
+  - OkHttp                      : 4.10.0
+  - Firebase BOM                : 35.1.0
+    * `firebase-ai`             (Firebase AI Logic / Gemini API — NO API key needed)
+    * `firebase-firestore`      (Cloud Firestore Kotlin extensions + snapshots)
+    * `firebase-auth`           (Email/Password + Google credential linking)
+    * `firebase-appcheck-recaptcha` (reCAPTCHA Enterprise attestation)
+    * `firebase-appcheck-debug` (Debug attestation provider)
+
+Student-only (:app) Active Libraries:
+  - Coil Compose                : 2.7.0 (`io.coil-kt:coil-compose`)
+  - Google Tink Android         : 1.15.0 (`com.google.crypto.tink:tink-android`)
+  - Jetpack Credential Manager  : 1.5.0 (`credentials` & `credentials-play-services-auth`)
+  - Google ID Library           : 1.1.1 (`googleid` / `GetSignInWithGoogleOption`)
+
+Testing Libraries:
+  - JUnit 4                     : 4.13.2
+  - Kotlinx Coroutines Test     : 1.10.2
+  - Robolectric                 : 4.16.1
+  - AndroidX Test Core / JUnit  : 1.6.1 / 1.3.0
+  - Compose UI Test JUnit4      : via Compose BOM
+  - Firestore Rules Testing     : `@firebase/rules-unit-testing` + `node:test`
+
+Intentionally Commented-Out (Unused) Libraries (APK size optimization):
+  - Room, DataStore, Retrofit, Moshi, CameraX, Accompanist Permissions,
+    Play Services Location, OkHttp Logging Interceptor.
+
+Android Manifest Permissions (BOTH apps — Play Policy compliant):
+  - `android.permission.INTERNET` (install-time normal permission)
+  - `android.permission.ACCESS_NETWORK_STATE` (install-time normal permission)
+  - NO dangerous runtime permissions (`CAMERA`, `READ_EXTERNAL_STORAGE`,
+    `READ_MEDIA_IMAGES`, etc. are NOT declared; photo picker uses zero-permission
+    Android Photo Picker).
+  - `android:allowBackup="false"`, `android:usesCleartextTraffic="false"`.
+  - `:app` declares `androidx.core.content.FileProvider` (`${applicationId}.fileprovider`).
+  - Both activities use `android:screenOrientation="portrait"` and
+    `android:windowSoftInputMode="adjustResize"`.
+
+================================================================================
+4. FIREBASE, FIRESTORE, SIGNING & APP CHECK CONFIGURATION
+================================================================================
+CRITICAL: NEVER USE THE `(default)` FIRESTORE DATABASE!
+Always instantiate Firestore with the named database ID resource:
+  `FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))`
+
+Firebase Identifiers (non-secret public config):
+  - Project ID              : gen-lang-client-0951613799
+  - Project Number          : 674443098770
+  - Storage Bucket          : gen-lang-client-0951613799.firebasestorage.app
+  - Firestore Named DB ID   : ai-studio-android-89221929-a83e-41ad-9c65-6b860d07600c
+                              (Firestore Enterprise edition; single DB in firebase.json)
+  - Firestore Emulator Port : 127.0.0.1:8085 (port 8080 conflicts with proxy)
+  - Student Android App ID  : 1:674443098770:android:f4599fcd024220377b044b
+    Package                 : com.aistudio.sajestionstudent.rqnzkm
+  - Admin Android App ID    : 1:674443098770:android:2fe20eeee1e908877b044b
+    Package                 : com.aistudio.sajestionadmin.vmqtrp
+  - Legacy Client in `app/google-services.json` (kept for backward compatibility):
+    Package                 : com.dakhilexcellence.student
+    App ID                  : 1:674443098770:android:17ca6cff424073817b044b
+  - OAuth Web Client ID (`client_type: 3`, for Credential Manager):
+    674443098770-c7f3254bu5i306hbur7fchg6tkk8ka1v.apps.googleusercontent.com
+  - reCAPTCHA Site Key Resource (`R.string.recaptcha_site_key` in
+    `res/values/firebase_applet_config.xml` in BOTH `:app` and `:admin`):
+    6LcFGj8uAAAAADJ02gyHfux5T4z3PufNMjuiKh6T
+
+Config Files (identical `firebase_applet_config.xml` in both modules):
+  - `/app/google-services.json` (contains all 3 clients: admin, student, legacy)
+  - `/admin/google-services.json` (contains admin client)
+  - `/app/src/main/res/values/firebase_applet_config.xml`
+  - `/admin/src/main/res/values/firebase_applet_config.xml`
+  - `/firebase.json` (declares EXACTLY ONE database for emulator rules support)
+  - `/firestore.rules` (deployed live via `fax.DeployRules`)
+  - `/firebase-blueprint.json` (synced 1:1 with Kotlin models & rules)
+  - `/firestore.test.js` (8 Node.js rules unit tests)
+
+Debug Keystore Certificate Fingerprints (`debug.keystore` / `debug.keystore.base64`):
+  - SHA-1   : CB:0E:CD:2F:8D:A5:06:A5:1D:95:69:15:F2:80:76:4B:5C:F8:E5:3A
+              (lowercase hex: cb0ecd2f8da506a51d956915f280764b5cf8e53a)
+  - SHA-256 : 51:B0:88:B9:D5:32:42:90:59:FC:9E:19:EC:CF:3F:B0:4B:06:C8:28:EA:C2:45:C0:4C:58:D9:B8:92:C1:C1:A9
+  - WARNING : NEVER modify or regenerate `debug.keystore` or
+              `debug.keystore.base64` or `signingConfigs` in `build.gradle.kts`!
+  - Release signing expects `${rootDir}/my-upload-key.jks` (or `KEYSTORE_PATH`
+    env var), alias `upload`, `STORE_PASSWORD`, `KEY_PASSWORD`. That upload
+    keystore is NOT stored in this workspace — create/supply it in Android
+    Studio when generating a signed Play Store AAB.
+
+App Check Architecture (`security/AppCheckInitializer.kt` in BOTH `:app` & `:admin`):
+  1. AI Studio Streaming Emulator (`BuildConfig.DEBUG` + Intent extra):
+     - Harness injects `FIREBASE_APPCHECK_DEBUG_TOKEN` via Activity Intent.
+     - Written synchronously with `.commit()` to Firebase's debug SharedPrefs
+       (`com.google.firebase.appcheck.debug.store.<persistenceKey>`).
+     - Installs official `DebugAppCheckProviderFactory.getInstance()`.
+     - Also handled inside `MainActivity.onNewIntent(...)`.
+  2. Physical Phone Sideloaded Debug APK (`BuildConfig.DEBUG` + Manual Token):
+     - If no Intent extra is injected, falls back to reCAPTCHA Enterprise by
+       default. If reCAPTCHA fails on a sideloaded debug APK, user taps
+       "ডিবাগ টোকেন" (Debug Token) in the error banner (or Admin Settings).
+     - Uses `ManualDebugAppCheckProviderFactory` (STRICTLY guarded by
+       `BuildConfig.DEBUG`, non-singleton) to avoid Firebase SDK's cached
+       `DebugAppCheckProvider.debugSecretTask` singleton bug.
+     - Calls Firebase's official `:exchangeDebugToken` REST endpoint with
+       `X-Android-Package` and SHA-1 `X-Android-Cert`.
+     - User registers the copied UUID once in Firebase Console -> App Check ->
+       Apps -> Manage debug tokens, then taps Verify & Save inside the dialog.
+  3. Production Release Build (`!BuildConfig.DEBUG`):
+     - Debug provider code is completely bypassed.
+     - Uses `RecaptchaAppCheckProviderFactory(siteKey)` (or Play Integrity if
+       switched later for Play Store release).
+
+================================================================================
+5. COMPLETE FIRESTORE DATABASE SCHEMA (ALL 19 COLLECTIONS)
+================================================================================
+Database: `ai-studio-android-89221929-a83e-41ad-9c65-6b860d07600c`
+Schema file: `/firebase-blueprint.json` (zero composite indexes required — all
+multi-criteria sorts/filters are performed safely in Kotlin after single-field
+indexed queries).
+
+--- Core Study & Account Collections (8) ---
+
+1. `/admins/{uid}`  [Entity: AdminMarker]
+   - Empty marker document `{}`. Document ID = authorized admin Firebase Auth UID.
+   - Created manually in Firebase Console / Admin SDK (never writable by clients).
+
+2. `/subjects/{subjectId}`  [Entity: Subject]
+   - Required: `name` (string 1..120), `order` (int >=0), `fileCount` (int >=0),
+               `createdAt` (timestamp <= request.time, IMMUTABLE).
+
+3. `/files/{fileId}`  [Entity: StudyFile]
+   - Required: `subjectId` (valid ID; parent `/subjects/{subjectId}` MUST exist),
+               `title` (string 1..200), `driveFileId` (string 1..120),
+               `driveUrl` (string 1..1000), `sizeBytes` (int >=0),
+               `pages` (int >=0), `version` (int >=1, bumped on driveFileId change),
+               `order` (int >=0), `createdAt` (timestamp, IMMUTABLE),
+               `updatedAt` (timestamp).
+   - Optional: `linkError` (string <=300).
+
+4. `/subjectLinks/{linkId}`  [Entity: SubjectLink]
+   - Required: `subjectId` (valid ID; parent subject MUST exist),
+               `title` (string 1..200), `url` (string 1..1000),
+               `linkType` (enum: `youtube` | `facebook` | `web`),
+               `order` (int >=0), `createdAt` (timestamp, IMMUTABLE),
+               `updatedAt` (timestamp).
+
+5. `/importantLinks/{linkId}`  [Entity: ImportantLink]
+   - Required: `title` (string 1..200), `url` (string 1..1000),
+               `linkType` (enum: `youtube` | `facebook` | `web`),
+               `order` (int >=0), `createdAt` (timestamp, IMMUTABLE),
+               `updatedAt` (timestamp).
+   - Optional: `subtitle` (string <=300).
+
+6. `/links/main`  [Entity: AppLinks] (singleton doc ID == `'main'`)
+   - Required: `whatsapp` (string <=500), `telegram` (string <=500),
+               `shareUrl` (string <=500), `updatedAt` (timestamp).
+
+7. `/students/{uid}`  [Entity: Student]
+   - Document ID = student Firebase Auth UID (`<username>@students.sajestion.app`).
+   - Required: `name` (string 1..100),
+               `username` (string 3..20, regex `^[a-z][a-z0-9]{2,19}$`),
+               `active` (bool), `deviceId` (string <=128, ANDROID_ID or `""`),
+               `deviceModel` (string <=128),
+               `deviceType` (enum: `""` | `mobile` | `web`),
+               `createdAt` (timestamp, IMMUTABLE).
+   - Optional (nullable): `deviceBoundAt` (timestamp | null),
+                          `lastSeen` (timestamp | null).
+
+8. `/adminSecrets/{uid}`  [Entity: AdminSecret]
+   - Strictly admin-only credential record used by Admin app for viewing or
+     updating student passwords via secondary FirebaseApp Auth instance.
+   - Required: `password` (string 6..128), `updatedAt` (timestamp).
+
+--- Sohocor AI Isolated Additive Collections (11) ---
+
+9. `/ai_settings/global`  [Entity: AiSettings] (singleton doc ID == `'global'`)
+   - Required: `enabled` (bool),
+               `provider` (enum: `firebase_ai_logic` | `custom_openai_compatible`),
+               `primaryModel` (string 1..80, default `gemini-4-hydrogen`),
+               `fallbackModel` (string 1..80, default `gemini-3.5-flash-lite`),
+               `imageModel` (string 1..80, default `gemini-nano-banana-2.1`),
+               `imageGenerationEnabled` (bool),
+               `temperature` (number 0.0..2.0, default 0.4),
+               `maxOutputTokens` (int 256..8192, default 4096),
+               `dailyStudentLimit` (int 1..5000, default 60),
+               `globalInstructions` (string <=8000),
+               `updatedAt` (timestamp).
+   - Optional: `fastModel` (string 1..80, default `gemini-3.5-flash-lite`),
+               `mathModel` (string 1..80, default `gemini-4-hydrogen`),
+               `hybridRoutingEnabled` (bool, default `true`),
+               `proxyBaseUrl` (empty or `^https://[^\s]+$`, <=500),
+               `proxyFallbackToFirebase` (bool),
+               `imageProxyEnabled` (bool).
+
+10. `/ai_api_keys/{keyId}`  [Entity: AiApiKey] (STRICTLY ADMIN-ONLY!)
+    - Required: `label` (1..80),
+                `vendorType` (enum: `openai_compatible` | `anthropic` | `gemini_rest`),
+                `baseUrl` (10..500, `^https://[^\s]+$`),
+                `modelName` (1..120), `apiKey` (6..512), `maskedKey` (1..40),
+                `supportsVision` (bool), `priority` (int 0..1000), `active` (bool),
+                `dailyQuota` (int 0..100000), `usedToday` (int 0..1000000),
+                `usageDate` (string <=16, YYYY-MM-DD UTC),
+                `cooldownUntilEpochMs` (int >=0),
+                `lastStatus` (enum: `ready` | `active` | `rate_limited` | `error` | `disabled`),
+                `lastError` (string <=300),
+                `createdAt` (timestamp, IMMUTABLE), `updatedAt` (timestamp).
+    - Optional: `routePool` (enum: `all` | `chat` | `reasoning` | `math` | `vision`).
+
+11. `/ai_knowledge_sources/{sourceId}`  [Entity: AiKnowledgeSource]
+    - Isolated from `/files` PDF library.
+    - Required: `sourceName` (1..200),
+                `sourceType` (enum: `pdf_drive` | `youtube_video` | `youtube_playlist` | `youtube_channel` | `website` | `manual_note`),
+                `url` (<=1200), `pdfCode` (<=40), `subject` (<=120),
+                `className` (<=80), `chapter` (<=160), `priority` (0..1000),
+                `active` (bool),
+                `processingStatus` (enum: `pending` | `processing` | `ready` | `error`),
+                `processingError` (<=500), `crawlMultiplePages` (bool),
+                `videoCount`, `pageCount`, `questionCount`, `chunkCount` (int >=0),
+                `createdAt` (timestamp, IMMUTABLE), `updatedAt` (timestamp).
+    - Optional: `lastIndexedAt` (timestamp | null).
+
+12. `/ai_source_instructions/{sourceId}`  [Entity: AiSourceInstruction]
+    - Required: `sourceId` (MUST equal doc ID), `customInstructions` (<=6000),
+                `updatedAt` (timestamp).
+
+13. `/ai_pdf_documents/{docId}`  [Entity: AiPdfDocument]
+    - Required: `sourceId`, `pdfCode` (1..40), `driveFileId` (1..120),
+                `driveUrl` (1..1200), `title` (1..200), `subject` (<=120),
+                `className` (<=80), `chapter` (<=160), `totalPages` (>=0),
+                `totalQuestions` (>=0), `hasScannedPages` (bool),
+                `createdAt` (timestamp, IMMUTABLE), `updatedAt` (timestamp).
+
+14. `/ai_pdf_pages/{pageId}`  [Entity: AiPdfPage]
+    - Doc ID convention: `pg_{sourceId}_{pageNumber}`.
+    - Required: `sourceId`, `documentId`, `pdfCode` (<=40), `pageNumber` (>=1),
+                `textContent` (<=30000), `equations` (<=8000),
+                `diagramDescriptions` (<=8000), `ocrUsed` (bool),
+                `updatedAt` (timestamp).
+
+15. `/ai_questions/{questionId}`  [Entity: AiQuestion]
+    - Doc ID convention: `q_{sourceId}_{pageNumber}_{idx}`.
+    - Required: `sourceId`, `documentId`, `pdfCode` (<=40), `pageNumber` (>=1),
+                `questionNumber` (1..32),
+                `questionType` (enum: `CQ` | `MCQ` | `SHORT` | `OTHER`),
+                `questionText` (<=12000), `subQuestions` (<=8000),
+                `answerOrHint` (<=8000), `updatedAt` (timestamp).
+
+16. `/ai_embeddings/{chunkId}`  [Entity: AiEmbedding]
+    - Doc ID convention: `emb_{sourceId}_{idx}`.
+    - Required: `sourceId`, `sourceType`, `sourceName` (<=200), `pdfCode` (<=40),
+                `pageNumber` (>=0), `questionNumber` (<=32), `title` (<=240),
+                `url` (<=1200), `subject` (<=120), `className` (<=80),
+                `chapter` (<=160), `chunkText` (1..16000),
+                `keywords` (list <=32), `vector` (list <=64),
+                `priority` (0..1000), `active` (bool), `updatedAt` (timestamp).
+
+17. `/ai_conversations/{conversationId}`  [Entity: AiConversation]
+    - Required: `studentUid`, `title` (1..140), `language` (`bn` | `en`),
+                `lastMessagePreview` (<=300), `messageCount` (>=0),
+                `createdAt` (timestamp, IMMUTABLE), `updatedAt` (timestamp).
+
+18. `/ai_messages/{messageId}`  [Entity: AiMessage]
+    - Required: `conversationId`, `studentUid`, `role` (`user` | `assistant`),
+                `rawContent` (<=48000), `citationsJson` (<=16000),
+                `modelUsed` (<=80), `hasAttachment` (bool),
+                `tokensEstimate` (>=0), `createdAt` (timestamp).
+
+19. `/ai_usage_logs/{logId}`  [Entity: AiUsageLog]
+    - Required: `studentUid`, `conversationId` (<=128), `modelName` (<=80),
+                `promptChars`, `responseChars`, `tokensEstimate` (>=0),
+                `usedFallback`, `generatedImage`, `success` (bool),
+                `errorMessage` (<=400), `createdAt` (timestamp).
+
+NOTE ON STUDY PROGRESS DATA:
+  - Study sessions, PDF active time, streaks, goals, heatmap, and quiz/AI/video
+    activity records are stored **on-device** in `StudyTrackerStore.kt`
+    (`SharedPreferences` JSON serialization, 685 lines). No separate Firestore
+    collection is used for study analytics yet. If cloud sync across devices is
+    added in the future, add `/students/{uid}/study_sessions/{sessionId}` with
+    owner+admin rules.
+
+================================================================================
+6. FIRESTORE SECURITY RULES MATRIX & VALIDATION CONSTRAINTS
+================================================================================
+Status: **PRODUCTION ZERO-TRUST ACTIVE & DEPLOYED** (2026-12-08 via `fax.DeployRules`).
+Global catch-all: `match /{document=**} { allow read, write: if false; }`
+Document ID regex: `^[a-zA-Z0-9_\-]+$` (length 1..128).
+Helpers:
+  - `isAdmin()`        : `signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))`
+  - `isActiveStudent()`: `signedIn() && exists(/students/$(uid)) && get(/students/$(uid)).data.active == true`
+
+Collection                 | GET               | LIST              | CREATE            | UPDATE            | DELETE
+---------------------------|-------------------|-------------------|-------------------|-------------------|-------
+admins/{uid}               | self only         | DENY              | DENY              | DENY              | DENY
+subjects/{id}              | admin | activeStu | admin | activeStu | admin             | admin (keep crAt) | admin
+files/{id}                 | admin | activeStu | admin | activeStu | admin (sub exists)| admin (sub+crAt)  | admin
+subjectLinks/{id}          | admin | activeStu | admin | activeStu | admin (sub exists)| admin (sub+crAt)  | admin
+importantLinks/{id}        | admin | activeStu | admin | activeStu | admin             | admin (keep crAt) | admin
+links/main                 | admin | activeStu | admin | activeStu | admin (id=='main')| admin (id=='main')| DENY
+students/{uid}             | admin | self      | admin             | admin             | admin | self(bind)| DENY
+adminSecrets/{uid}         | admin             | admin             | admin             | admin             | DENY
+ai_settings/global         | admin | activeStu | admin | activeStu | admin (id==global)| admin (id==global)| DENY
+ai_api_keys/{id}           | admin ONLY        | admin ONLY        | admin ONLY        | admin (keep crAt) | admin
+ai_knowledge_sources/{id}  | admin | activeStu | admin | activeStu | admin             | admin (keep crAt) | admin
+ai_source_instructions/{id}| admin | activeStu | admin | activeStu | admin (id match)  | admin (id match)  | admin
+ai_pdf_documents/{id}      | admin | activeStu | admin | activeStu | admin             | admin (keep crAt) | admin
+ai_pdf_pages/{id}          | admin | activeStu | admin | activeStu | admin             | admin             | admin
+ai_questions/{id}          | admin | activeStu | admin | activeStu | admin             | admin             | admin
+ai_embeddings/{id}         | admin | activeStu | admin | activeStu | admin             | admin             | admin
+ai_conversations/{id}      | admin | own active| admin | own active| own activeStu     | own active(crAt)  | admin|own
+ai_messages/{id}           | admin | own active| admin | own active| own activeStu     | DENY (immutable)  | admin|own
+ai_usage_logs/{id}         | admin | own active| admin | own active| own activeStu     | DENY (immutable)  | admin
+
+Special Student Self-Update Rule (`deviceBindingOnly`):
+  - Student can update ONLY `['deviceId', 'deviceModel', 'deviceType', 'deviceBoundAt', 'lastSeen']`.
+  - Allowed ONLY if `oldData.deviceId == ''` (first bind) OR `data.deviceId == oldData.deviceId` (keep same device).
+  - Student can NEVER mutate `active`, `name`, `username`, or `createdAt`.
+  - Student CANNOT hijack another device's slot once bound; Admin must reset.
+
+Rules Testing Verification:
+  - Verified with `FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js`
+  - Result: **8 / 8 tests PASSED (0 failed)**.
+  - IMPORTANT: `allow list` on `ai_conversations`, `ai_messages`, `ai_usage_logs`
+    requires client queries to include `.whereEqualTo("studentUid", uid)`.
+  - Never write `@DocumentId` field `"id"` into Firestore maps (`hasOnly` rejects it!).
+
+================================================================================
+7. STUDENT APP (:app) — ARCHITECTURE, FEATURES & COMPLETE FILE MAP (51 FILES)
+================================================================================
+Architecture: MVVM + Unidirectional StateFlow (`collectAsStateWithLifecycle`),
+constructor injection in `MainActivity.kt`, auth-gated `Crossfade` root,
+`key(studentUid)` wrapping `StudentAppShell` so account changes cleanly dispose
+all Firestore snapshot listeners.
+
+Root Auth Lifecycle (`AuthViewModel.kt`):
+  `Splash` -> `Login` (if `uid == null`)
+           -> `OfflineGraceExpired` (if >30 days since last online verification)
+           -> `GoogleSetup` (optional 1-time Google linking screen; preserves UID)
+           -> `Unlocked(studentUid)` (enters `StudentAppShell`)
+  - Real-time listener `observeOwnStudentStatus(uid)` auto-wipes local encrypted
+    PDFs & signs out if Admin disables `active` or resets/changes `deviceId`.
+  - Background foreground-time ticker flushes study seconds every 30s and on
+    `onPause()`.
+
+Bottom Navigation Tabs (4 primary tabs):
+  1. হোম (Home)      — Hero dashboard, continue reading, quick study stats, goals,
+                       shortcuts to Study Progress, Pomodoro, Exam Target, Offline.
+  2. বিষয় (Subjects) — Subject grid/list, PDF list with Drive download/update
+                       progress, encrypted offline status badges, subject video
+                       & web links, unique PDF code pills (`PdfCodeHelper`).
+  3. সহচর (Sohocor)  — Hybrid AI tutor with custom mascot logo, slide-out chat
+                       history drawer, attach library PDF / device PDF / image,
+                       learning modes (Explaining, Step-by-step, Exam/CQ, etc.),
+                       rich cards, LaTeX math, flowcharts, charts, tables,
+                       diagram/image generation, clickable in-app page navigation,
+                       and debug-only App Check token live verifier dialog.
+  4. মেনু (Menu)     — Profile card + avatar photo picker, Study Progress & Reports,
+                       Offline Library, Pomodoro Timer, Exam Target, Important
+                       Links, Community (WhatsApp/Telegram/Share), Settings
+                       (Theme/Language/Google Account), FAQ, Contact, Premium,
+                       About Developer, Terms & Policy, Logout.
+
+Complete Kotlin Source Tree (`app/src/main/java/com/example/` — 51 files):
+  - MainActivity.kt (354)               : Edge-to-edge host, App Check init + onNewIntent,
+                                          foreground timer, FLAG_SECURE registry, auth Crossfade.
+  - config/AppConfig.kt (22)            : Constants (`ENABLE_DEV_AUTH_BYPASS = false`,
+                                          `ENABLE_FLAG_SECURE = true`, `OFFLINE_GRACE_DAYS = 30`,
+                                          `MAX_DOWNLOAD_PDF_BYTES = 250MB`, `BITMAP_CACHE_MAX_BYTES = 72MB`).
+  - data/ai/SohocorQueryRouter.kt (379) : Classifies prompts into `GENERAL_FAST`, `MATH_SCIENCE`,
+                                          `DEEP_REASONING`, `VISION_PDF`; skips RAG on small-talk;
+                                          parses 16 in-app navigation intents (bn/en/Banglish).
+  - data/ai/SohocorRagEngine.kt (462)   : Parses PDF codes/page/question numbers, hybrid keyword +
+                                          cosine-vector retrieval, builds system instructions.
+  - data/local/StudyAnalyticsEngine.kt (924) : Pure computation engine: Daily/Weekly/Monthly reports,
+                                          subject/chapter stats, heatmap, streaks, week comparison,
+                                          smart contextual coaching advice.
+  - data/local/StudyTrackerStore.kt (685)    : Local SharedPreferences JSON persistence for PDF active
+                                          vs open time, sessions, goals, recent reads & videos.
+  - data/model/FirestoreModels.kt (117) : `@Keep @IgnoreExtraProperties` models (`Subject`, `StudyFile`,
+                                          `AppLinks`, `LinkType`, `SubjectLink`, `ImportantLink`,
+                                          `Student`, `DownloadedFileRecord`, `UiState`).
+  - data/model/SohocorAiModels.kt (419) : AI models (`AiSettings`, `AiKnowledgeSource`,
+                                          `AiSourceInstruction`, `AiPdfPage`, `AiQuestion`,
+                                          `AiEmbedding`, `AiConversation`, `AiMessage`, `AiUsageLog`,
+                                          `CitationItem`, vectorizer helpers).
+  - data/remote/CustomAiProxyClient.kt (265) : SSE streaming OkHttp client for optional `sohocor-proxy`
+                                          (`/v1/chat/stream`, `/v1/image`) with Firebase ID token
+                                          and App Check header + `SafeUrlValidator`.
+  - data/remote/FirestoreErrorHandler.kt (71): Structured error logging & Task `.awaitResult()`.
+  - data/remote/PdfDownloader.kt (434)  : Multi-strategy Google Drive downloader (handles virus-scan
+                                          confirm tokens, redirects, PDF header check, encryption).
+  - data/repository/SohocorStudentRepository.kt (1319) : AI knowledge 5-min TTL cache, inline PDF
+                                          (<=18MB) & rendered page attachments, on-demand library PDF
+                                          auto-download, Gemini `Firebase.ai` + custom proxy streaming,
+                                          watchdog & partial recovery, image gen, conversation CRUD.
+  - data/repository/StudentRepository.kt (356) : Student email/pass login + transactional single-device
+                                          bind, server status check, realtime revocation flow, catalog
+                                          flows with local-file reconciliation, wipeAllAndSignOut.
+  - security/AppCheckInitializer.kt (442): Dual debug/release App Check setup + non-singleton
+                                          `ManualDebugAppCheckProviderFactory` + live verifier.
+  - security/BiometricHelper.kt (57)    : AndroidX BiometricPrompt wrapper.
+  - security/EncryptedPdfStore.kt (565) : Google Tink `AES256_GCM_HKDF_4KB` StreamingAEAD storage,
+                                          `DecryptedPdfSession`, high-res region rendering, temp cleanup.
+  - security/PinCryptoStore.kt (417)    : PBKDF2WithHmacSHA256 + AES-GCM local preferences store
+                                          (theme, language, offline grace timestamp, avatar, Google info).
+  - ui/auth/AuthScreens.kt (918)        : Splash, Student Login, Offline Grace Expired screens.
+  - ui/auth/AuthViewModel.kt (666)      : Startup routing, login, revocation watcher, avatar, prefs.
+  - ui/auth/GoogleAccountSetup.kt (650) : Optional Jetpack Credential Manager Google linking UI.
+  - ui/components/SohocorAiLogo.kt (32) : Shared custom mascot logo composable.
+  - ui/components/StudentComponents.kt (896) : Shared cards, headers, chips, dialogs, empty states.
+  - ui/components/WindowSecurity.kt (40): Scoped `FLAG_SECURE` composable (`LocalSecureScreenRegistry`).
+  - ui/home/HomeDashboardScreen.kt (1410): Main Home dashboard with stats, resume reading, shortcuts.
+  - ui/home/StudyProgressCharts.kt (623): Compose Canvas bar/trend/donut charts & activity heatmap.
+  - ui/home/StudyProgressScreen.kt (1387): Full Daily/Weekly/Monthly analytics & smart advice screen.
+  - ui/home/StudyToolsScreens.kt (998)  : Pomodoro focus timer & Exam Target countdown screens.
+  - ui/info/InfoScreens.kt (1071)       : About Developer, About App, Terms & Policy, FAQ screens.
+  - ui/info/MenuAndExtraScreens.kt (1269): Menu tab, Community, Important Links, Contact, Premium.
+  - ui/info/SettingsScreen.kt (598)     : Theme, Language toggle, Google Account, Profile photo.
+  - ui/library/LibraryScreens.kt (1621) : Subjects grid, Subject detail (PDFs + Links), Offline lib.
+  - ui/library/LibraryViewModel.kt (161): Reactive catalog state + download orchestration.
+  - ui/navigation/StudentAppShell.kt (1686): Main shell with NavigationBar / NavigationRail adaptive
+                                          chrome, BackHandler stacks, modal routing, system bar colors.
+  - ui/reader/PdfReaderScreen.kt (1199) : Zoom/pan tiled encrypted PDF viewer + active study tracker
+                                          + `FLAG_SECURE` + "Ask Sohocor about this PDF" jump.
+  - ui/reader/PdfReaderViewModel.kt (185): Page rendering, LRU bitmap cache, session lifecycle.
+  - ui/sohocor/AppCheckDebugTokenDialog.kt (375): Debug-only App Check token copy/paste + live check.
+  - ui/sohocor/RichPresentationParser.kt (894): Parses markdown + fenced visual/math/flowchart blocks.
+  - ui/sohocor/RichPresentationRenderer.kt (2075): Renders rich AI message blocks, citations, copy/nav.
+  - ui/sohocor/RichVisualCards.kt (1249): Renders flowcharts, bar/line/pie charts, diagrams, tables.
+  - ui/sohocor/SohocorChatScreen.kt (1633): Chat UI, aligned pill composer, attachment sheets, modes.
+  - ui/sohocor/SohocorChatViewModel.kt (1392): Chat state, hybrid routing, App Check live diagnostics.
+  - ui/sohocor/SohocorHistoryDrawer.kt (436): Slide-out conversation history + search + delete.
+  - ui/sohocor/SohocorMathRenderer.kt (1818): Native LaTeX & Bengali math equation renderer.
+  - ui/theme/Color.kt (122), Theme.kt (126), Type.kt (125): Brand palette, M3 theme, balanced fonts.
+  - ui/video/CustomYouTubePlayer.kt (1693): Embedded YouTube player with speed/captions/fullscreen.
+  - ui/video/DirectVideoPlayer.kt (599) : Direct MP4/HLS video player.
+  - ui/video/VideoPlayerScreen.kt (853) : Cleaned-up video lesson screen + Chrome Custom Tabs helper.
+  - util/BengaliFormat.kt (100)         : Bengali digit formatter, username normalization, URL checks.
+  - util/PdfCodeHelper.kt (342)         : Deterministic short PDF code generator & parser.
+
+Key Student Resources:
+  - `res/drawable/sohocor_ai_logo.png` (custom robot mascot), `developer_photo.png`,
+    `student_app_icon.png`, `student_app_icon_fg.png`
+  - `res/font/plus_jakarta_sans.ttf` (bundled local TTF — no Google downloadable font runtime dep)
+  - `res/values/{strings,strings_study_progress,strings_terms_about,colors,themes,firebase_applet_config}.xml`
+  - `res/values-en/{strings,strings_study_progress,strings_terms_about}.xml`
+  - `res/values-v29/themes.xml`, `res/values-v31/themes.xml`
+
+================================================================================
+8. ADMIN APP (:admin) — ARCHITECTURE, FEATURES & COMPLETE FILE MAP (31 FILES)
+================================================================================
+Architecture: Mirrors `:app` MVVM + StateFlow + constructor injection.
+Uses a secondary named `FirebaseApp` (`"secondary"`) inside `AdminRepository.kt`
+when creating students or updating student passwords so the Admin's own active
+Firebase Auth session is NEVER interrupted.
+
+Root Auth Lifecycle (`admin/.../AuthViewModel.kt`):
+  `AdminSplashScreen` -> `AdminLoginScreen` (email + password + verifies `/admins/{uid}`)
+                      -> `CreateAdminPinScreen` (first time 6-digit PIN)
+                      -> `PinUnlockScreen` (6-digit PIN + Biometric; 5 wrong -> 30s lockout;
+                         10 wrong -> forced password reauth; auto-relocks after 30s away)
+                      -> `Unlocked(adminUid)` (`AdminAppShell`)
+
+Primary Admin Tabs:
+  1. কন্টেন্ট (Content)       — Summary gradient card + Live Sync badge + 3 quick actions,
+                                Subjects CRUD, Google Drive PDF CRUD with live `DriveVerifier`
+                                (verifies size, page count, PDF header, linkError), Subject Links.
+  2. শিক্ষার্থী (Users)       — Student creation (auto-generates username/password + saves
+                                `/adminSecrets/{uid}`), search, live-count status filter chips
+                                (`ALL`, `BOUND`, `UNBOUND`, `DISABLED`), view/copy/change password,
+                                toggle active, individual device reset, and **1-tap bulk legacy
+                                device unlink** (`disconnectAllBoundStudentDevices()`).
+  3. সহচর AI (Knowledge)      — Global AI Settings (`enabled`, `provider`, `primaryModel`,
+                                `fallbackModel`, `fastModel`, `mathModel`, `hybridRoutingEnabled`,
+                                `imageModel`, `temperature`, `maxOutputTokens`, `dailyStudentLimit`,
+                                `globalInstructions`, `proxyBaseUrl`, `proxyFallbackToFirebase`,
+                                `imageProxyEnabled`), **Admin-only Multi-Provider API Key Pool**
+                                (`SohocorApiKeyPoolSection.kt` with 9 presets, `routePool`,
+                                priority, daily quota, cooldown reset, live proxy key tester),
+                                Knowledge Sources CRUD + processors (Drive PDF OCR/page/question
+                                extractor, YouTube video/playlist/channel, Website crawler, manual
+                                notes), per-source instructions, and usage logs viewer (last 200).
+  4. লিংক (Links)             — Global community links (`/links/main`: WhatsApp, Telegram, Share)
+                                + Important Links CRUD (`/importantLinks`) + bulk Drive link audit.
+  5. সেটিংস (Settings)        — Theme, Language (bn/en), Biometric toggle, Change/Reset 6-digit PIN,
+                                System Info card, Debug-only App Check token dialog, Sign Out.
+
+Complete Kotlin Source Tree (`admin/src/main/java/com/example/` — 31 files):
+  - MainActivity.kt (275)               : Edge-to-edge host, App Check + onNewIntent, 30s relock.
+  - config/AppConfig.kt (24)            : Constants (`ENABLE_DEV_AUTH_BYPASS = false`,
+                                          `ADMIN_PIN_LENGTH = 6`, `RELOCK_SECONDS = 30`).
+  - data/model/FirestoreModels.kt (112) : Shared models + `AdminSecret`.
+  - data/model/SohocorAiModels.kt (453) : AI models + `AiApiKeyEntry` + `AiKeyRoutePool` +
+                                          9 `ApiVendorPreset` entries + SSRF URL validator.
+  - data/remote/DriveVerifier.kt (303)  : Live Google Drive PDF download/header/page-count verifier.
+  - data/remote/FirestoreErrorHandler.kt (71)
+  - data/remote/KnowledgeProcessors.kt (958): Indexes Drive PDFs (pages, equations, CQ/MCQ),
+                                          YouTube video/playlist/channel, websites, manual notes.
+  - data/repository/AdminRepository.kt (802): Auth + secondary FirebaseApp student creation/password
+                                          updates, Subjects/Files/Links CRUD, bulk device disconnect.
+  - data/repository/SohocorAdminRepository.kt (734): `ai_settings`, `ai_api_keys`, proxy key test,
+                                          knowledge sources, batched derived-doc writes/deletes.
+  - security/AppCheckInitializer.kt (424): Same dual emulator + live manual debug App Check engine.
+  - security/BiometricHelper.kt (57)
+  - security/PinCryptoStore.kt (243)    : PBKDF2 6-digit admin PIN + lockout counter + prefs.
+  - ui/auth/AuthScreens.kt (704)        : `AdminSplashScreen`, `AdminLoginScreen`, PIN screens.
+  - ui/auth/AuthViewModel.kt (451)
+  - ui/components/AdminComponents.kt (1301)
+  - ui/components/SohocorAiLogo.kt (32)
+  - ui/content/ContentScreens.kt (1221), ContentViewModel.kt (324)
+  - ui/links/LinksScreens.kt (510), LinksViewModel.kt (211)
+  - ui/navigation/AdminAppShell.kt (519)
+  - ui/settings/AdminSettingsScreen.kt (919)
+  - ui/sohocor/SohocorAdminScreens.kt (1739), SohocorAdminViewModel.kt (401)
+  - ui/sohocor/SohocorApiKeyPoolSection.kt (889)
+  - ui/theme/Color.kt (122), Theme.kt (126), Type.kt (123)
+  - ui/users/UsersScreens.kt (880), UsersViewModel.kt (294)
+  - util/BengaliFormat.kt (158)
+
+================================================================================
+9. BACKEND NODE.JS SERVICES
+================================================================================
+A. Multi-Provider Failover Proxy (`/backend/sohocor-proxy/`)
+   Files: `index.js`, `router.js`, `providers.js`, `metrics.js`, `router.test.js`,
+          `package.json`, `Dockerfile` (node:20-slim, non-root `node` user), `README.md`,
+          `.env.example`.
+   Dependency: ONLY `firebase-admin` `^13.2.0` (Node >=20 native `fetch` + `http`).
+   Database: Connects via `getFirestore(admin.app(), DATABASE_ID)` using
+             `ai-studio-android-89221929-a83e-41ad-9c65-6b860d07600c`.
+   Endpoints:
+     - `GET  /health`            -> `{ ok: true, service: "sohocor-ai-proxy", providerCount }`
+     - `GET  /v1/admin/telemetry`-> Admin-only provider stats, quota & recent failures
+     - `POST /v1/chat/stream`    -> Requires Firebase ID token (`Authorization: Bearer ...`)
+                                    of an admin or active student. Streams SSE `data: {"delta": "..."}`,
+                                    mid-stream reset `data: {"reset": true}` on retry, and final
+                                    `data: {"done": true, "modelUsed", "providerLabel",
+                                    "routePoolUsed", "usedFallback", "recordedOnBackend": true}`.
+     - `POST /v1/image`          -> OpenAI-compatible `/images/generations` (`b64_json` PNG).
+     - `POST /v1/admin/test-key` -> Admin-only key health probe (`{ keyId }`).
+   Hosting: Deployable on Google Cloud Run, Railway, Render, Fly.io, or any Docker
+            host. Paste the HTTPS URL in Admin App -> Sohocor AI -> Backend Router URL.
+
+B. Non-Destructive Legacy Session Disconnect Script
+   File: `/backend/scripts/disconnect-legacy-sessions.js` (173 lines)
+   Safety: DRY-RUN by default; NEVER calls `deleteUser()` or deletes any doc.
+   Usage:
+     export GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account.json"
+     node backend/scripts/disconnect-legacy-sessions.js                              # Dry-run
+     node backend/scripts/disconnect-legacy-sessions.js --execute                    # Revoke Auth tokens
+     node backend/scripts/disconnect-legacy-sessions.js --execute --reset-devices    # Revoke + clear deviceId
+
+================================================================================
+10. LOCAL STORAGE, ENCRYPTION & SECURITY MODEL
+================================================================================
+- Offline PDFs (`EncryptedPdfStore.kt`):
+  * Encrypted at rest inside app-private storage (`filesDir`) using Google Tink
+    `StreamingAead` (`AES256_GCM_HKDF_4KB` key template, keyset protected by
+    Android Keystore / AES-GCM). Not visible in device file managers.
+  * Temp decrypted stream/session cleaned up automatically on `onStop()` and
+    `close()`.
+  * Server reconciliation: when online, `observeAllFilesWithReconcile()` removes
+    local cached PDFs whose Firestore `/files/{id}` doc was deleted by admin.
+- Screenshot / Recording Protection (`WindowSecurity.kt`):
+  * `WindowManager.LayoutParams.FLAG_SECURE` enabled STRICTLY while
+    `PdfReaderScreen` is visible (`AppConfig.ENABLE_FLAG_SECURE = true`).
+  * Admin app has `ENABLE_FLAG_SECURE = false`.
+- PIN & Preference Crypto (`PinCryptoStore.kt`):
+  * `PBKDF2WithHmacSHA256` with random salt + AES-GCM encrypted preference layer.
+  * Admin app enforces 6-digit PIN + 5-attempt lockout (30s exponential) +
+    10-attempt forced password re-login + 30s background relock.
+  * Student app uses 1-time username/password login (no PIN lock friction) +
+    30-day offline grace window + live Firestore revocation listener.
+- Single-Device Binding:
+  * Atomic Firestore transaction binds `Settings.Secure.ANDROID_ID` on first
+    sign-in (`deviceId`, `deviceModel`, `deviceType = "mobile"`, `deviceBoundAt`,
+    `lastSeen`). Second phone is blocked until Admin resets the device slot.
+- Network Security:
+  * `android:usesCleartextTraffic="false"` in both manifests.
+  * `android:allowBackup="false"` in both manifests (prevents adb/cloud backup
+    extraction of encrypted keys/sessions).
+
+================================================================================
+11. TYPOGRAPHY, COLOR SYSTEM, ADAPTIVE ICONS & UI POLISH
+================================================================================
+Palette (Shared harmony across Student & Admin):
+  - Header Navy    : `#0A1D42` -> `#0F357A` gradient
+  - Primary Blue   : `#0D56D9` (light) / `#60A5FA` (dark) | Tint `#EAF2FF`
+  - Accent Gold    : `#E5A335` (Admin authority accent & highlights) | Tint `#FEF6E6`
+  - Background     : `#F3F6FB` (light crisp blue-white) | Surface `#FFFFFF`
+  - Ink / Muted    : `#0F172A` / `#52607A` | Border `#E2E8F0`
+  - Semantic       : Ok `#1F7A56`, Danger `#B3261E`, PDF Red `#D92D20`, PDF Green `#057A55`
+
+Typography (`ui/theme/Type.kt`):
+  - Local bundled font: `res/font/plus_jakarta_sans.ttf` in both `:app` and `:admin`
+    (paired seamlessly with system Noto Sans Bengali; tuned weights/optical sizes
+    so English and Bengali appear balanced side by side).
+
+Adaptive Launcher Icons (all `mipmap-*` densities + `mipmap-anydpi-v26`):
+  - Student (`:app`) : `student_app_icon_fg.png` / `student_app_icon.png`
+  - Admin (`:admin`) : `admin_app_icon_fg.png` (432x432 seamless fg, `#1B2441` bg)
+
+Edge-to-Edge System Bars:
+  - Both apps call `enableEdgeToEdge(...)` with dynamic `SystemBarStyle`,
+    `window.isStatusBarContrastEnforced = false`,
+    `window.isNavigationBarContrastEnforced = false`, and API 35 transparent bar
+    handling, backed by `themes.xml`, `values-v29/themes.xml`, `values-v31/themes.xml`.
+
+================================================================================
+12. VERIFIED TESTS, BUILD COMMANDS & APK / ZIP OUTPUT LOCATIONS
+================================================================================
+Verified Tests (2026-12-09):
+  - Backend Router (`node --test backend/sohocor-proxy/router.test.js`): 8 / 8 PASSED
+  - Firestore Rules (`FIRESTORE_EMULATOR_HOST="127.0.0.1:8085" node --test firestore.test.js`): 9 / 9 PASSED
+  - Student Unit Tests (`:app:testDebugUnitTest`): 35 / 35 PASSED
+  - Admin Unit Tests (`SajestionAdminUnitTest`, `SohocorAdminUnitTest`, `ExampleUnitTest`): 13 / 13 PASSED
+
+Pre-Built Signed Debug APKs (single copy each — zero duplicates):
+  Student APK (`student (1).apk`):
+    - Size    : 32,906,098 bytes (31.38 MB)
+    - SHA-256 : 65c6c659eca46982823749bf2be62232be1b7ba821f551ee5f20a008dd1f4f49
+    - Path    : /1_Student_App/student (1).apk
+
+  Admin APK (`admin (1).apk`):
+    - Size    : 30,107,766 bytes (28.71 MB)
+    - SHA-256 : f0e7e073ca0a658c1b22e65c8abf683e436e44b4954d74f6f51c7867116ae931
+    - Path    : /2_Admin_App/admin (1).apk
+
+Standalone Android Studio Export Projects (pure source, synced with latest configs + this doc):
+  - `/EXPORT_ANDROID_STUDIO/Suggestion_Student_App/`
+  - `/EXPORT_ANDROID_STUDIO/Suggestion_Admin_App/`
+
+GitHub Actions Auto-Build Workflows (Optional CI Build):
+  - `/.github/workflows/build-apks.yml` (builds both `:app` and `:admin` on push)
+  - Standalone `.github/workflows/build-apk.yml` inside each export project
+
+================================================================================
+13. KNOWN LIMITATIONS, MINOR WARNINGS & PLAY STORE RELEASE CHECKLIST
+================================================================================
+Pending Production Release Actions (for the developer/owner):
+  1. **Sideloaded Debug APK on Physical Phone (App Check)**:
+     When testing `app-debug.apk` or `admin-debug.apk` on a real phone outside
+     the AI Studio emulator, tap "ডিবাগ টোকেন" inside Sohocor AI error card (or
+     Admin Settings), copy the UUID, register it once in Firebase Console ->
+     App Check -> Apps -> Manage debug tokens, then tap Verify & Save.
+  2. **Release Upload Keystore (`my-upload-key.jks`)**:
+     Not stored in repo for security. Generate in Android Studio (Build ->
+     Generate Signed App Bundle / APK) with alias `upload`, then add its release
+     SHA-1 & SHA-256 (plus Google Play App Signing SHA-1 & SHA-256) in Firebase
+     Console -> Project Settings -> Your Android apps, and download updated
+     `google-services.json`.
+  3. **Release App Check Attestation**:
+     Verify reCAPTCHA Enterprise site key works for the release SHA-256 (or link
+     Play Integrity API in Firebase Console -> App Check for Play Store releases).
+  4. **Optional Multi-Provider AI Proxy (`sohocor-proxy`)**:
+     Built and ready in `/backend/sohocor-proxy/`, NOT auto-hosted yet. Until
+     deployed, Sohocor AI works out-of-the-box using built-in Firebase AI Logic
+     (Gemini models, no API key needed). When you want custom keys (OpenRouter,
+     Groq, DeepSeek, OpenAI, Claude, Gemini REST), deploy `sohocor-proxy` to
+     Cloud Run / Railway / Render, set the HTTPS URL in Admin App -> Sohocor AI
+     -> Proxy Base URL, add keys into `/ai_api_keys` from the Admin App, and
+     (once verified) enable `ENFORCE_APP_CHECK=true` on the server.
+  5. **Legacy App Session Migration (Optional)**:
+     Before pushing a major version or retiring old installs, run the 1-tap
+     "সব ডিভাইস বিচ্ছিন্ন করুন" bulk device reset in Admin App -> Users (or run
+     `backend/scripts/disconnect-legacy-sessions.js --execute --reset-devices`).
+     Zero accounts, PDFs, or passwords are deleted.
+  6. **First Admin Account Bootstrap**:
+     Every admin must have (a) a Firebase Auth email/password account AND
+     (b) an empty Firestore document at `/admins/{adminUid}` inside named DB
+     `ai-studio-android-89221929-a83e-41ad-9c65-6b860d07600c`.
+  7. **Study Progress Cloud Sync (Future Enhancement)**:
+     Currently `StudyTrackerStore` stores study sessions & goals locally on the
+     device (`SharedPreferences`). Uninstalling the app clears local study time.
+     To survive reinstalls/device switches later, add an optional sync to
+     `/students/{uid}/study_sessions/{sessionId}`.
+  8. **Optional Disk Cleanup**:
+     The workspace stores ~421 MB of mirrored APK copies across convenience
+     folders requested earlier (`APK_STUDENT/`, `APK_ADMIN/`, `APK_DOWNLOAD/`,
+     etc.). When pushing to Git, ignore `*.apk` and `*.zip` so the repo stays
+     lightweight.
+
+Known Non-Blocking Kotlin Compiler Warnings:
+  - `Tasks.call` deprecated in `AppCheckInitializer.kt` (cosmetic).
+  - `isStatusBarContrastEnforced` deprecated on API 35+ in `app/MainActivity.kt`
+    (already guarded by `Build.VERSION.SDK_INT >= Q`).
+  - Unnecessary safe call on `AttachedLibraryPdf` in `SohocorChatViewModel.kt`.
+
+================================================================================
+14. STRICT INVARIANTS ("DO NOT BREAK" RULES FOR THE NEXT AI)
+================================================================================
+1. **NEVER use `(default)` Firestore database.** Always pass
+   `context.getString(R.string.firestore_database_id)`
+   (`ai-studio-android-89221929-a83e-41ad-9c65-6b860d07600c`).
+2. **NEVER add a second database entry to `firebase.json`.** The Firestore
+   emulator disables security rules completely if >1 database is declared.
+3. **NEVER modify `debug.keystore`, `debug.keystore.base64`, or `signingConfigs`
+   in `app/build.gradle.kts` / `admin/build.gradle.kts`.**
+4. **NEVER change `applicationId` or `namespace` (`com.example`).**
+   - Student: `com.aistudio.sajestionstudent.rqnzkm`
+   - Admin  : `com.aistudio.sajestionadmin.vmqtrp`
+5. **NEVER remove `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API` from `metadata.json`**,
+   and keep `metadata.json` `"name"` synced with `app/.../values/strings.xml`
+   `app_name` (`"সাজেশন"`).
+6. **NEVER expose `/ai_api_keys` or `/adminSecrets` to students.** Both MUST
+   remain strictly `isAdmin()` in `firestore.rules`.
+7. **NEVER set `ThinkingLevel.MINIMAL` on `gemini-4-hydrogen`, `gemini-3.8-flash`,
+   or `gemini-4-argon`** — those models return HTTP 400 on `MINIMAL`; use `LOW`.
+   (`MINIMAL` is only valid for `gemini-3.5-flash-lite`.)
+8. **NEVER downgrade Gemini models to `gemini-1.*` or `gemini-2.*`.** Defaults:
+   `primaryModel`/`mathModel` = `gemini-4-hydrogen`,
+   `fastModel`/`fallbackModel` = `gemini-3.5-flash-lite`,
+   `imageModel` = `gemini-nano-banana-2.1`.
+9. **NEVER write a document field named `"id"` into Firestore payloads** when
+   the Kotlin model uses `@DocumentId` (`firestore.rules` `hasOnly` rejects it
+   and `CustomClassMapper` crashes at runtime).
+10. **NEVER use `signInAnonymously()`** (unprovisioned on this backend) or
+    hardcode third-party API keys / passwords in source code.
+11. **NEVER delete student accounts, PDFs, or `/students/{uid}` docs** during
+    migrations (`allow delete: if false` on `students`, `adminSecrets`, `links`,
+    `ai_settings` enforces this at the rules layer).
+12. **KEEP `local.properties` absent** in cloud build containers (managed via
+    `ANDROID_SDK_ROOT` environment variable).
+13. **KEEP `ManualDebugAppCheckProviderFactory` strictly behind `BuildConfig.DEBUG`**
+    and preserve synchronous `.commit()` for `FIREBASE_APPCHECK_DEBUG_TOKEN`
+    Intent extras so the AI Studio Streaming Emulator continues working.
+14. **KEEP `FLAG_SECURE` scoped strictly to `PdfReaderScreen`** via
+    `LocalSecureScreenRegistry` (do not put `FLAG_SECURE` on the whole app).
+15. **ALWAYS run `firestore.test.js` after editing `firestore.rules`**, and keep
+    `firebase-blueprint.json` in lockstep before deploying rules.
+
+================================================================================
+END OF HANDOFF DOCUMENT
+================================================================================

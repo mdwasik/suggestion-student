@@ -1,0 +1,688 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Empty marker document whose document ID matches an authorized admin Firebase Auth UID.",
+      "type": "object",
+      "properties": {},
+      "required": []
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "A study subject containing PDF files.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Bengali display name of the subject."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order."
+        },
+        "fileCount": {
+          "type": "integer",
+          "description": "Number of files belonging to this subject."
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "Optional built-in vector icon preset key."
+        },
+        "iconColorHex": {
+          "type": "string",
+          "description": "Optional accent hex color for icon badge."
+        },
+        "customIconBase64": {
+          "type": "string",
+          "description": "Optional compressed PNG/WebP icon Base64."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["name", "order", "fileCount", "createdAt"]
+    },
+    "StudyFolder": {
+      "title": "StudyFolder",
+      "description": "Custom nested folder inside a subject with preset or gallery PNG icon.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string", "description": "Parent subject document ID." },
+        "parentFolderId": { "type": "string", "description": "Parent folder ID or empty string for subject root." },
+        "name": { "type": "string", "description": "Folder display name." },
+        "iconKey": { "type": "string", "description": "Built-in vector icon preset key." },
+        "iconColorHex": { "type": "string", "description": "Accent hex color for folder badge." },
+        "customIconBase64": { "type": "string", "description": "Compressed PNG/WebP gallery icon Base64." },
+        "order": { "type": "integer", "description": "Display sort order." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subjectId", "parentFolderId", "name", "iconKey", "iconColorHex", "customIconBase64", "order", "createdAt", "updatedAt"]
+    },
+    "StudyFile": {
+      "title": "StudyFile",
+      "description": "A PDF file entry linked to Google Drive.",
+      "type": "object",
+      "properties": {
+        "subjectId": {
+          "type": "string",
+          "description": "Parent subject document ID."
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Optional parent folder document ID, or empty string for subject root."
+        },
+        "title": {
+          "type": "string",
+          "description": "Bengali display title shown to students."
+        },
+        "driveFileId": {
+          "type": "string",
+          "description": "Extracted Google Drive file ID."
+        },
+        "driveUrl": {
+          "type": "string",
+          "description": "Original Google Drive link pasted by the admin."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Verified PDF byte size."
+        },
+        "pages": {
+          "type": "integer",
+          "description": "Verified PDF page count."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Incremented whenever driveFileId changes."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order within the subject."
+        },
+        "linkError": {
+          "type": "string",
+          "description": "Empty if link is valid, otherwise Bengali error message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "subjectId",
+        "title",
+        "driveFileId",
+        "driveUrl",
+        "sizeBytes",
+        "pages",
+        "version",
+        "order",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppLinks": {
+      "title": "AppLinks",
+      "description": "Community and app download sharing links.",
+      "type": "object",
+      "properties": {
+        "whatsapp": {
+          "type": "string",
+          "description": "WhatsApp group invite URL."
+        },
+        "telegram": {
+          "type": "string",
+          "description": "Telegram group invite URL."
+        },
+        "shareUrl": {
+          "type": "string",
+          "description": "App download/share URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["whatsapp", "telegram", "shareUrl", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student account and single-device binding metadata.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Student display name."
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique lowercase username."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether account access is enabled."
+        },
+        "deviceId": {
+          "type": "string",
+          "description": "Bound device ANDROID_ID or empty string."
+        },
+        "deviceModel": {
+          "type": "string",
+          "description": "Bound device manufacturer and model."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["", "mobile", "web"],
+          "description": "Bound device platform type."
+        },
+        "deviceBoundAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when device was bound."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last online check."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["name", "username", "active", "deviceId", "deviceModel", "deviceType", "createdAt"]
+    },
+    "AdminSecret": {
+      "title": "AdminSecret",
+      "description": "Admin-only record storing student password for password updates and recovery.",
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string",
+          "description": "Current student password."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["password", "updatedAt"]
+    },
+    "SubjectLink": {
+      "title": "SubjectLink",
+      "description": "External study link (YouTube, Facebook, or Web) attached to a subject.",
+      "type": "object",
+      "properties": {
+        "subjectId": {
+          "type": "string",
+          "description": "Parent subject document ID."
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Optional parent folder document ID, or empty string for subject root."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title shown to students."
+        },
+        "url": {
+          "type": "string",
+          "description": "External URL."
+        },
+        "linkType": {
+          "type": "string",
+          "enum": ["youtube", "facebook", "web"],
+          "description": "Platform type determining icon and badge."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order within the subject."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["subjectId", "title", "url", "linkType", "order", "createdAt", "updatedAt"]
+    },
+    "ImportantLink": {
+      "title": "ImportantLink",
+      "description": "Global important link shown in the student drawer screen.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display title of the link."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Optional short description."
+        },
+        "url": {
+          "type": "string",
+          "description": "External URL."
+        },
+        "linkType": {
+          "type": "string",
+          "enum": ["youtube", "facebook", "web"],
+          "description": "Platform type determining icon and badge."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["title", "url", "linkType", "order", "createdAt", "updatedAt"]
+    },
+    "AiSettings": {
+      "title": "AiSettings",
+      "description": "Global Sohocor AI configuration document (no secrets).",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "provider": { "type": "string" },
+        "primaryModel": { "type": "string", "description": "Default deep-reasoning Gemini model (e.g. gemini-4-hydrogen)." },
+        "fallbackModel": { "type": "string", "description": "Fallback Gemini model (e.g. gemini-3.5-flash-lite)." },
+        "fastModel": { "type": "string", "description": "Low-latency model used for simple chat/greeting/navigation prompts." },
+        "talkingModel": { "type": "string", "description": "Preferred fast conversational talking model hint." },
+        "physicsModel": { "type": "string", "description": "Specialized model hint used for physics/science problem solving." },
+        "mathModel": { "type": "string", "description": "Specialized model used for math and quantitative problem solving." },
+        "programmingModel": { "type": "string", "description": "Specialized model used for programming/debugging tasks." },
+        "largeDocsModel": { "type": "string", "description": "Long-context model used for large PDFs and multi-document analysis." },
+        "hybridRoutingEnabled": { "type": "boolean", "description": "Enables automatic fast/talking/physics/math/programming/large_docs/reasoning hybrid model routing." },
+        "imageModel": { "type": "string" },
+        "imageGenerationEnabled": { "type": "boolean" },
+        "temperature": { "type": "number" },
+        "maxOutputTokens": { "type": "integer" },
+        "dailyStudentLimit": { "type": "integer" },
+        "globalInstructions": { "type": "string" },
+        "proxyBaseUrl": { "type": "string", "description": "HTTPS backend multi-provider AI router URL." },
+        "proxyFallbackToFirebase": { "type": "boolean", "description": "Whether to fall back to built-in Firebase AI Logic if the backend router is unavailable." },
+        "imageProxyEnabled": { "type": "boolean", "description": "Whether diagram/photo generation should route via proxy /v1/image." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "enabled", "provider", "primaryModel", "fallbackModel", "imageModel",
+        "imageGenerationEnabled", "temperature", "maxOutputTokens",
+        "dailyStudentLimit", "globalInstructions", "updatedAt"
+      ]
+    },
+    "AiApiKey": {
+      "title": "AiApiKey",
+      "description": "Admin-only multi-provider API key entry read securely by the backend AI router via Admin SDK.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "vendorType": { "type": "string", "enum": ["openai_compatible", "anthropic", "gemini_rest", "cloudflare_workers_ai"] },
+        "routePool": { "type": "string", "enum": ["all", "talking", "chat", "physics", "science", "math", "programming", "large_docs", "reasoning", "vision"], "description": "Task pool assignment for domain-specialized multi-provider routing." },
+        "baseUrl": { "type": "string" },
+        "accountId": { "type": "string" },
+        "modelName": { "type": "string" },
+        "apiKey": { "type": "string" },
+        "maskedKey": { "type": "string" },
+        "supportsVision": { "type": "boolean" },
+        "priority": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "dailyQuota": { "type": "integer" },
+        "usedToday": { "type": "integer" },
+        "usageDate": { "type": "string" },
+        "cooldownUntilEpochMs": { "type": "integer" },
+        "lastStatus": { "type": "string", "enum": ["ready", "active", "rate_limited", "error", "auth_error", "config_error", "disabled"] },
+        "lastError": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "label", "vendorType", "baseUrl", "modelName", "apiKey", "maskedKey",
+        "supportsVision", "priority", "active", "dailyQuota", "usedToday",
+        "usageDate", "cooldownUntilEpochMs", "lastStatus", "lastError",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AiProviderStats": {
+      "title": "AiProviderStats",
+      "description": "Real-time provider telemetry (RPM, RPD, tokens, latency, errors) updated by backend router.",
+      "type": "object",
+      "properties": {
+        "keyId": { "type": "string" },
+        "providerLabel": { "type": "string" },
+        "vendor": { "type": "string" },
+        "modelId": { "type": "string" },
+        "routePool": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "rpm": { "type": "integer" },
+        "requestsToday": { "type": "integer" },
+        "inputTokensToday": { "type": "integer" },
+        "outputTokensToday": { "type": "integer" },
+        "totalTokensToday": { "type": "integer" },
+        "errorRatePercent": { "type": "number" },
+        "avgLatencyMs": { "type": "integer" },
+        "lastStatus": { "type": "string" }
+      }
+    },
+    "AiStudentLimit": {
+      "title": "AiStudentLimit",
+      "description": "Optional Admin-configured per-student daily AI quota override.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string" },
+        "dailyLimit": { "type": "integer" },
+        "disabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "dailyLimit", "disabled", "updatedAt"]
+    },
+    "AiKnowledgeSource": {
+      "title": "AiKnowledgeSource",
+      "description": "Isolated knowledge source for Sohocor AI (separate from PDF library).",
+      "type": "object",
+      "properties": {
+        "sourceName": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["pdf_drive", "youtube_video", "youtube_playlist", "youtube_channel", "website", "manual_note"] },
+        "url": { "type": "string" },
+        "pdfCode": { "type": "string" },
+        "subject": { "type": "string" },
+        "className": { "type": "string" },
+        "chapter": { "type": "string" },
+        "priority": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "processingStatus": { "type": "string", "enum": ["pending", "processing", "ready", "error"] },
+        "processingError": { "type": "string" },
+        "crawlMultiplePages": { "type": "boolean" },
+        "videoCount": { "type": "integer" },
+        "pageCount": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "lastIndexedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sourceName", "sourceType", "url", "pdfCode", "subject", "className", "chapter",
+        "priority", "active", "processingStatus", "processingError", "crawlMultiplePages",
+        "videoCount", "pageCount", "questionCount", "chunkCount", "createdAt", "updatedAt"
+      ]
+    },
+    "AiSourceInstruction": {
+      "title": "AiSourceInstruction",
+      "description": "Per-source custom instructions for Sohocor AI.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string" },
+        "customInstructions": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceId", "customInstructions", "updatedAt"]
+    },
+    "AiPdfDocument": {
+      "title": "AiPdfDocument",
+      "description": "Indexed Drive PDF document for Sohocor AI.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string" },
+        "pdfCode": { "type": "string" },
+        "driveFileId": { "type": "string" },
+        "driveUrl": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "className": { "type": "string" },
+        "chapter": { "type": "string" },
+        "totalPages": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "hasScannedPages": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sourceId", "pdfCode", "driveFileId", "driveUrl", "title", "subject",
+        "className", "chapter", "totalPages", "totalQuestions", "hasScannedPages",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AiPdfPage": {
+      "title": "AiPdfPage",
+      "description": "Page-level extracted text, equations, and diagram descriptions.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "pdfCode": { "type": "string" },
+        "pageNumber": { "type": "integer" },
+        "textContent": { "type": "string" },
+        "equations": { "type": "string" },
+        "diagramDescriptions": { "type": "string" },
+        "ocrUsed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sourceId", "documentId", "pdfCode", "pageNumber", "textContent",
+        "equations", "diagramDescriptions", "ocrUsed", "updatedAt"
+      ]
+    },
+    "AiQuestion": {
+      "title": "AiQuestion",
+      "description": "Indexed CQ/MCQ/Short question extracted from AI PDF pages.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "pdfCode": { "type": "string" },
+        "pageNumber": { "type": "integer" },
+        "questionNumber": { "type": "string" },
+        "questionType": { "type": "string", "enum": ["CQ", "MCQ", "SHORT", "OTHER"] },
+        "questionText": { "type": "string" },
+        "subQuestions": { "type": "string" },
+        "answerOrHint": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sourceId", "documentId", "pdfCode", "pageNumber", "questionNumber",
+        "questionType", "questionText", "subQuestions", "answerOrHint", "updatedAt"
+      ]
+    },
+    "AiEmbedding": {
+      "title": "AiEmbedding",
+      "description": "Hybrid vector and keyword knowledge chunk for retrieval.",
+      "type": "object",
+      "properties": {
+        "sourceId": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "pdfCode": { "type": "string" },
+        "pageNumber": { "type": "integer" },
+        "questionNumber": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "subject": { "type": "string" },
+        "className": { "type": "string" },
+        "chapter": { "type": "string" },
+        "chunkText": { "type": "string" },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "vector": { "type": "array", "items": { "type": "number" } },
+        "priority": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sourceId", "sourceType", "sourceName", "pdfCode", "pageNumber", "questionNumber",
+        "title", "url", "subject", "className", "chapter", "chunkText",
+        "keywords", "vector", "priority", "active", "updatedAt"
+      ]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Student-owned Sohocor AI conversation metadata.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string" },
+        "title": { "type": "string" },
+        "language": { "type": "string", "enum": ["bn", "en"] },
+        "lastMessagePreview": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "title", "language", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Message inside a Sohocor AI conversation.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "rawContent": { "type": "string" },
+        "citationsJson": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "hasAttachment": { "type": "boolean" },
+        "tokensEstimate": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "conversationId", "studentUid", "role", "rawContent",
+        "citationsJson", "modelUsed", "hasAttachment", "tokensEstimate", "createdAt"
+      ]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Usage telemetry log for rate limiting and admin analytics.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "modelName": { "type": "string" },
+        "promptChars": { "type": "integer" },
+        "responseChars": { "type": "integer" },
+        "tokensEstimate": { "type": "integer" },
+        "usedFallback": { "type": "boolean" },
+        "generatedImage": { "type": "boolean" },
+        "success": { "type": "boolean" },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "studentUid", "conversationId", "modelName", "promptChars", "responseChars",
+        "tokensEstimate", "usedFallback", "generatedImage", "success", "errorMessage", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Marker documents whose ID matches authorized admin Auth UIDs."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Collection of study subjects."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/StudyFolder" },
+      "description": "Nested custom folders inside study subjects."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/StudyFile" },
+      "description": "Collection of PDF study files."
+    },
+    "/subjectLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/SubjectLink" },
+      "description": "External links associated with subjects."
+    },
+    "/importantLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/ImportantLink" },
+      "description": "Global important links shown in student app."
+    },
+    "/links/main": {
+      "schema": { "$ref": "#/entities/AppLinks" },
+      "description": "Singleton document storing WhatsApp, Telegram, and app share links."
+    },
+    "/students/{uid}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student accounts keyed by Firebase Auth UID."
+    },
+    "/adminSecrets/{uid}": {
+      "schema": { "$ref": "#/entities/AdminSecret" },
+      "description": "Admin-only credential records keyed by student UID."
+    },
+    "/ai_settings/global": {
+      "schema": { "$ref": "#/entities/AiSettings" },
+      "description": "Singleton global configuration for Sohocor AI."
+    },
+    "/ai_api_keys/{keyId}": {
+      "schema": { "$ref": "#/entities/AiApiKey" },
+      "description": "Admin-only multi-provider API key pool accessed securely by backend AI router."
+    },
+    "/ai_provider_stats/{statId}": {
+      "schema": { "$ref": "#/entities/AiProviderStats" },
+      "description": "Admin-only provider telemetry and error metrics maintained by backend AI router."
+    },
+    "/ai_student_limits/{uid}": {
+      "schema": { "$ref": "#/entities/AiStudentLimit" },
+      "description": "Admin-managed per-student daily AI quota overrides."
+    },
+    "/ai_knowledge_sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/AiKnowledgeSource" },
+      "description": "Isolated knowledge sources for Sohocor AI."
+    },
+    "/ai_source_instructions/{sourceId}": {
+      "schema": { "$ref": "#/entities/AiSourceInstruction" },
+      "description": "Custom instructions per Sohocor AI knowledge source."
+    },
+    "/ai_pdf_documents/{docId}": {
+      "schema": { "$ref": "#/entities/AiPdfDocument" },
+      "description": "Indexed PDF documents for Sohocor AI."
+    },
+    "/ai_pdf_pages/{pageId}": {
+      "schema": { "$ref": "#/entities/AiPdfPage" },
+      "description": "Page-wise extracted text and diagrams for AI PDFs."
+    },
+    "/ai_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/AiQuestion" },
+      "description": "Indexed CQ/MCQ/short questions from AI PDFs."
+    },
+    "/ai_embeddings/{chunkId}": {
+      "schema": { "$ref": "#/entities/AiEmbedding" },
+      "description": "Chunked embeddings and keywords for Sohocor AI retrieval."
+    },
+    "/ai_conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversation" },
+      "description": "Student-owned Sohocor AI chat conversations."
+    },
+    "/ai_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessage" },
+      "description": "Student-owned Sohocor AI chat messages."
+    },
+    "/ai_usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "Sohocor AI request usage and monitoring logs."
+    }
+  }
+}

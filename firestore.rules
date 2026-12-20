@@ -1,0 +1,711 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isActiveStudent() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/students/$(request.auth.uid))
+        && get(/databases/$(database)/documents/students/$(request.auth.uid)).data.active == true;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['name', 'order', 'fileCount', 'createdAt'])
+        && data.keys().hasOnly([
+          'name', 'order', 'fileCount', 'iconKey', 'iconColorHex', 'customIconBase64', 'createdAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.order is int && data.order >= 0
+        && data.fileCount is int && data.fileCount >= 0
+        && (!('iconKey' in data) || (data.iconKey is string && data.iconKey.size() <= 40))
+        && (!('iconColorHex' in data) || (data.iconColorHex is string && data.iconColorHex.size() <= 16))
+        && (!('customIconBase64' in data) || (data.customIconBase64 is string && data.customIconBase64.size() <= 120000))
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll([
+          'subjectId', 'parentFolderId', 'name', 'iconKey', 'iconColorHex',
+          'customIconBase64', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'parentFolderId', 'name', 'iconKey', 'iconColorHex',
+          'customIconBase64', 'order', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.subjectId)
+        && data.parentFolderId is string && (data.parentFolderId == '' || isValidId(data.parentFolderId))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.iconKey is string && data.iconKey.size() <= 40
+        && data.iconColorHex is string && data.iconColorHex.size() <= 16
+        && data.customIconBase64 is string && data.customIconBase64.size() <= 120000
+        && data.order is int && data.order >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFile(data) {
+      return data.keys().hasAll([
+          'subjectId', 'title', 'driveFileId', 'driveUrl',
+          'sizeBytes', 'pages', 'version', 'order', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'folderId', 'title', 'driveFileId', 'driveUrl',
+          'sizeBytes', 'pages', 'version', 'order', 'linkError', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.subjectId)
+        && (!('folderId' in data) || (data.folderId is string && (data.folderId == '' || isValidId(data.folderId))))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.driveFileId is string && data.driveFileId.size() >= 1 && data.driveFileId.size() <= 120
+        && data.driveUrl is string && data.driveUrl.size() >= 1 && data.driveUrl.size() <= 1000
+        && data.sizeBytes is int && data.sizeBytes >= 0
+        && data.pages is int && data.pages >= 0
+        && data.version is int && data.version >= 1
+        && data.order is int && data.order >= 0
+        && (!('linkError' in data) || (data.linkError is string && data.linkError.size() <= 300))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLinks(data) {
+      return data.keys().hasAll(['whatsapp', 'telegram', 'shareUrl', 'updatedAt'])
+        && data.keys().hasOnly(['whatsapp', 'telegram', 'shareUrl', 'updatedAt'])
+        && data.whatsapp is string && data.whatsapp.size() <= 500
+        && data.telegram is string && data.telegram.size() <= 500
+        && data.shareUrl is string && data.shareUrl.size() <= 500
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'name', 'username', 'active', 'deviceId', 'deviceModel', 'deviceType', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'username', 'active', 'deviceId', 'deviceModel',
+          'deviceType', 'deviceBoundAt', 'lastSeen', 'createdAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 20
+        && data.username.matches('^[a-z][a-z0-9]{2,19}$')
+        && data.active is bool
+        && data.deviceId is string && data.deviceId.size() <= 128
+        && data.deviceModel is string && data.deviceModel.size() <= 128
+        && data.deviceType is string && data.deviceType in ['', 'mobile', 'web']
+        && (!('deviceBoundAt' in data) || data.deviceBoundAt == null || (data.deviceBoundAt is timestamp && data.deviceBoundAt <= request.time))
+        && (!('lastSeen' in data) || data.lastSeen == null || (data.lastSeen is timestamp && data.lastSeen <= request.time))
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // A student may only fill in the device fields, and only while the device slot is empty
+    // or already theirs. They can never change active, name, username, or createdAt.
+    function deviceBindingOnly(data, oldData) {
+      return data.diff(oldData).affectedKeys()
+          .hasOnly(['deviceId', 'deviceModel', 'deviceType', 'deviceBoundAt', 'lastSeen'])
+        && (oldData.deviceId == '' || data.deviceId == oldData.deviceId)
+        && data.active == oldData.active
+        && data.name == oldData.name
+        && data.username == oldData.username
+        && data.createdAt == oldData.createdAt;
+    }
+
+    function isValidAdminSecret(data) {
+      return data.keys().hasAll(['password', 'updatedAt'])
+        && data.keys().hasOnly(['password', 'updatedAt'])
+        && data.password is string && data.password.size() >= 6 && data.password.size() <= 128
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubjectLink(data) {
+      return data.keys().hasAll(['subjectId', 'title', 'url', 'linkType', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['subjectId', 'folderId', 'title', 'url', 'linkType', 'order', 'createdAt', 'updatedAt'])
+        && isValidId(data.subjectId)
+        && (!('folderId' in data) || (data.folderId is string && (data.folderId == '' || isValidId(data.folderId))))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 1000
+        && data.linkType is string && data.linkType in ['youtube', 'facebook', 'web']
+        && data.order is int && data.order >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidImportantLink(data) {
+      return data.keys().hasAll(['title', 'url', 'linkType', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'subtitle', 'url', 'linkType', 'order', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 300))
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 1000
+        && data.linkType is string && data.linkType in ['youtube', 'facebook', 'web']
+        && data.order is int && data.order >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Production study catalog collections: strictly readable only by admins or active students.
+    // All writes (create/update/delete) remain strictly admin-only.
+    match /subjects/{subjectId} {
+      allow get: if isValidId(subjectId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin() && isValidId(subjectId) && isValidSubject(incoming());
+      allow update: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(subjectId);
+    }
+
+    match /folders/{folderId} {
+      allow get: if isValidId(folderId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin()
+        && isValidId(folderId)
+        && isValidFolder(incoming())
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId));
+      allow update: if isAdmin()
+        && isValidId(folderId)
+        && isValidFolder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId));
+      allow delete: if isAdmin() && isValidId(folderId);
+    }
+
+    match /files/{fileId} {
+      allow get: if isValidId(fileId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin()
+        && isValidId(fileId)
+        && isValidFile(incoming())
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId));
+      allow update: if isAdmin()
+        && isValidId(fileId)
+        && isValidFile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId));
+      allow delete: if isAdmin() && isValidId(fileId);
+    }
+
+    match /subjectLinks/{linkId} {
+      allow get: if isValidId(linkId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin()
+        && isValidId(linkId)
+        && isValidSubjectLink(incoming())
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId));
+      allow update: if isAdmin()
+        && isValidId(linkId)
+        && isValidSubjectLink(incoming())
+        && incoming().createdAt == existing().createdAt
+        && exists(/databases/$(database)/documents/subjects/$(incoming().subjectId));
+      allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    match /importantLinks/{linkId} {
+      allow get: if isValidId(linkId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin() && isValidId(linkId) && isValidImportantLink(incoming());
+      allow update: if isAdmin()
+        && isValidId(linkId)
+        && isValidImportantLink(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    match /links/{linkId} {
+      allow get: if isValidId(linkId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin() && linkId == 'main' && isValidLinks(incoming());
+      allow update: if isAdmin() && linkId == 'main' && isValidLinks(incoming());
+      allow delete: if false;
+    }
+
+    match /students/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (signedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidStudent(incoming());
+      allow update: if isValidId(uid)
+        && isValidStudent(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (signedIn() && request.auth.uid == uid && deviceBindingOnly(incoming(), existing()))
+        );
+      allow delete: if false;
+    }
+
+    match /adminSecrets/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminSecret(incoming());
+      allow update: if isAdmin() && isValidId(uid) && isValidAdminSecret(incoming());
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Sohocor AI (Isolated Additive Collections)
+    // =========================================================================
+
+    function isValidHttpsOrEmpty(url, maxLen) {
+      return url is string
+        && url.size() <= maxLen
+        && (url == '' || url.matches('^https://[^\\s]+$'));
+    }
+
+    function isValidAiSettings(data) {
+      return data.keys().hasAll([
+          'enabled', 'provider', 'primaryModel', 'fallbackModel', 'imageModel',
+          'imageGenerationEnabled', 'temperature', 'maxOutputTokens',
+          'dailyStudentLimit', 'globalInstructions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'enabled', 'provider', 'primaryModel', 'fallbackModel', 'fastModel',
+          'talkingModel', 'physicsModel', 'mathModel', 'programmingModel', 'largeDocsModel',
+          'hybridRoutingEnabled', 'imageModel',
+          'imageGenerationEnabled', 'temperature', 'maxOutputTokens',
+          'dailyStudentLimit', 'globalInstructions', 'proxyBaseUrl',
+          'proxyFallbackToFirebase', 'imageProxyEnabled', 'updatedAt'
+        ])
+        && data.enabled is bool
+        && data.provider is string && data.provider in ['firebase_ai_logic', 'custom_openai_compatible', 'direct_admin_apis', 'backend_router']
+        && data.primaryModel is string && data.primaryModel.size() >= 1 && data.primaryModel.size() <= 80
+        && data.fallbackModel is string && data.fallbackModel.size() >= 1 && data.fallbackModel.size() <= 80
+        && (!('fastModel' in data) || (data.fastModel is string && data.fastModel.size() <= 80))
+        && (!('talkingModel' in data) || (data.talkingModel is string && data.talkingModel.size() <= 80))
+        && (!('physicsModel' in data) || (data.physicsModel is string && data.physicsModel.size() <= 80))
+        && (!('mathModel' in data) || (data.mathModel is string && data.mathModel.size() <= 80))
+        && (!('programmingModel' in data) || (data.programmingModel is string && data.programmingModel.size() <= 80))
+        && (!('largeDocsModel' in data) || (data.largeDocsModel is string && data.largeDocsModel.size() <= 80))
+        && (!('hybridRoutingEnabled' in data) || data.hybridRoutingEnabled is bool)
+        && data.imageModel is string && data.imageModel.size() >= 1 && data.imageModel.size() <= 80
+        && data.imageGenerationEnabled is bool
+        && data.temperature is number && data.temperature >= 0.0 && data.temperature <= 2.0
+        && data.maxOutputTokens is int && data.maxOutputTokens >= 256 && data.maxOutputTokens <= 8192
+        && data.dailyStudentLimit is int && data.dailyStudentLimit >= 1 && data.dailyStudentLimit <= 5000
+        && data.globalInstructions is string && data.globalInstructions.size() <= 8000
+        && (!('proxyBaseUrl' in data) || isValidHttpsOrEmpty(data.proxyBaseUrl, 500))
+        && (!('proxyFallbackToFirebase' in data) || data.proxyFallbackToFirebase is bool)
+        && (!('imageProxyEnabled' in data) || data.imageProxyEnabled is bool)
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiApiKey(data) {
+      return data.keys().hasAll([
+          'label', 'vendorType', 'baseUrl', 'modelName', 'apiKey', 'maskedKey',
+          'supportsVision', 'priority', 'active', 'dailyQuota', 'usedToday',
+          'usageDate', 'cooldownUntilEpochMs', 'lastStatus', 'lastError',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'label', 'vendorType', 'baseUrl', 'accountId', 'modelName', 'apiKey', 'maskedKey',
+          'supportsVision', 'priority', 'active', 'dailyQuota', 'usedToday',
+          'usageDate', 'cooldownUntilEpochMs', 'lastStatus', 'lastError',
+          'routePool', 'createdAt', 'updatedAt'
+        ])
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.vendorType is string && data.vendorType in ['openai_compatible', 'anthropic', 'gemini_rest', 'cloudflare_workers_ai']
+        && data.baseUrl is string && data.baseUrl.size() >= 10 && data.baseUrl.size() <= 500
+        && data.baseUrl.matches('^https://[^\\s]+$')
+        && (!('accountId' in data) || (data.accountId is string && data.accountId.size() <= 64))
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 120
+        && data.apiKey is string && data.apiKey.size() >= 6 && data.apiKey.size() <= 512
+        && data.maskedKey is string && data.maskedKey.size() >= 1 && data.maskedKey.size() <= 40
+        && data.supportsVision is bool
+        && data.priority is int && data.priority >= 0 && data.priority <= 1000
+        && data.active is bool
+        && data.dailyQuota is int && data.dailyQuota >= 0 && data.dailyQuota <= 100000
+        && data.usedToday is int && data.usedToday >= 0 && data.usedToday <= 1000000
+        && data.usageDate is string && data.usageDate.size() <= 16
+        && data.cooldownUntilEpochMs is int && data.cooldownUntilEpochMs >= 0
+        && data.lastStatus is string && data.lastStatus in ['ready', 'active', 'rate_limited', 'error', 'auth_error', 'config_error', 'disabled']
+        && data.lastError is string && data.lastError.size() <= 300
+        && (!('routePool' in data) || (data.routePool is string && data.routePool in ['all', 'talking', 'chat', 'physics', 'science', 'math', 'programming', 'large_docs', 'reasoning', 'vision']))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiStudentLimit(data) {
+      return data.keys().hasAll(['studentUid', 'dailyLimit', 'disabled', 'updatedAt'])
+        && data.keys().hasOnly(['studentUid', 'dailyLimit', 'disabled', 'updatedAt'])
+        && isValidId(data.studentUid)
+        && data.dailyLimit is int && data.dailyLimit >= 0 && data.dailyLimit <= 5000
+        && data.disabled is bool
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiKnowledgeSource(data) {
+      return data.keys().hasAll([
+          'sourceName', 'sourceType', 'url', 'pdfCode', 'subject', 'className', 'chapter',
+          'priority', 'active', 'processingStatus', 'processingError', 'crawlMultiplePages',
+          'videoCount', 'pageCount', 'questionCount', 'chunkCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceName', 'sourceType', 'url', 'pdfCode', 'subject', 'className', 'chapter',
+          'priority', 'active', 'processingStatus', 'processingError', 'crawlMultiplePages',
+          'videoCount', 'pageCount', 'questionCount', 'chunkCount', 'lastIndexedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 200
+        && data.sourceType is string
+        && data.sourceType in ['pdf_drive', 'youtube_video', 'youtube_playlist', 'youtube_channel', 'website', 'manual_note']
+        && data.url is string && data.url.size() <= 1200
+        && data.pdfCode is string && data.pdfCode.size() <= 40
+        && data.subject is string && data.subject.size() <= 120
+        && data.className is string && data.className.size() <= 80
+        && data.chapter is string && data.chapter.size() <= 160
+        && data.priority is int && data.priority >= 0 && data.priority <= 1000
+        && data.active is bool
+        && data.processingStatus is string && data.processingStatus in ['pending', 'processing', 'ready', 'error']
+        && data.processingError is string && data.processingError.size() <= 500
+        && data.crawlMultiplePages is bool
+        && data.videoCount is int && data.videoCount >= 0
+        && data.pageCount is int && data.pageCount >= 0
+        && data.questionCount is int && data.questionCount >= 0
+        && data.chunkCount is int && data.chunkCount >= 0
+        && (!('lastIndexedAt' in data) || data.lastIndexedAt == null || (data.lastIndexedAt is timestamp && data.lastIndexedAt <= request.time))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiSourceInstruction(data, expectedSourceId) {
+      return data.keys().hasAll(['sourceId', 'customInstructions', 'updatedAt'])
+        && data.keys().hasOnly(['sourceId', 'customInstructions', 'updatedAt'])
+        && data.sourceId == expectedSourceId
+        && data.customInstructions is string && data.customInstructions.size() <= 6000
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiPdfDocument(data) {
+      return data.keys().hasAll([
+          'sourceId', 'pdfCode', 'driveFileId', 'driveUrl', 'title', 'subject',
+          'className', 'chapter', 'totalPages', 'totalQuestions', 'hasScannedPages',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceId', 'pdfCode', 'driveFileId', 'driveUrl', 'title', 'subject',
+          'className', 'chapter', 'totalPages', 'totalQuestions', 'hasScannedPages',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.sourceId)
+        && data.pdfCode is string && data.pdfCode.size() >= 1 && data.pdfCode.size() <= 40
+        && data.driveFileId is string && data.driveFileId.size() >= 1 && data.driveFileId.size() <= 120
+        && data.driveUrl is string && data.driveUrl.size() >= 1 && data.driveUrl.size() <= 1200
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.subject is string && data.subject.size() <= 120
+        && data.className is string && data.className.size() <= 80
+        && data.chapter is string && data.chapter.size() <= 160
+        && data.totalPages is int && data.totalPages >= 0
+        && data.totalQuestions is int && data.totalQuestions >= 0
+        && data.hasScannedPages is bool
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiPdfPage(data) {
+      return data.keys().hasAll([
+          'sourceId', 'documentId', 'pdfCode', 'pageNumber', 'textContent',
+          'equations', 'diagramDescriptions', 'ocrUsed', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceId', 'documentId', 'pdfCode', 'pageNumber', 'textContent',
+          'equations', 'diagramDescriptions', 'ocrUsed', 'updatedAt'
+        ])
+        && isValidId(data.sourceId)
+        && isValidId(data.documentId)
+        && data.pdfCode is string && data.pdfCode.size() <= 40
+        && data.pageNumber is int && data.pageNumber >= 1
+        && data.textContent is string && data.textContent.size() <= 30000
+        && data.equations is string && data.equations.size() <= 8000
+        && data.diagramDescriptions is string && data.diagramDescriptions.size() <= 8000
+        && data.ocrUsed is bool
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiQuestion(data) {
+      return data.keys().hasAll([
+          'sourceId', 'documentId', 'pdfCode', 'pageNumber', 'questionNumber',
+          'questionType', 'questionText', 'subQuestions', 'answerOrHint', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceId', 'documentId', 'pdfCode', 'pageNumber', 'questionNumber',
+          'questionType', 'questionText', 'subQuestions', 'answerOrHint', 'updatedAt'
+        ])
+        && isValidId(data.sourceId)
+        && isValidId(data.documentId)
+        && data.pdfCode is string && data.pdfCode.size() <= 40
+        && data.pageNumber is int && data.pageNumber >= 1
+        && data.questionNumber is string && data.questionNumber.size() >= 1 && data.questionNumber.size() <= 32
+        && data.questionType is string && data.questionType in ['CQ', 'MCQ', 'SHORT', 'OTHER']
+        && data.questionText is string && data.questionText.size() <= 12000
+        && data.subQuestions is string && data.subQuestions.size() <= 8000
+        && data.answerOrHint is string && data.answerOrHint.size() <= 8000
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiEmbedding(data) {
+      return data.keys().hasAll([
+          'sourceId', 'sourceType', 'sourceName', 'pdfCode', 'pageNumber', 'questionNumber',
+          'title', 'url', 'subject', 'className', 'chapter', 'chunkText',
+          'keywords', 'vector', 'priority', 'active', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sourceId', 'sourceType', 'sourceName', 'pdfCode', 'pageNumber', 'questionNumber',
+          'title', 'url', 'subject', 'className', 'chapter', 'chunkText',
+          'keywords', 'vector', 'priority', 'active', 'updatedAt'
+        ])
+        && isValidId(data.sourceId)
+        && data.sourceType is string
+        && data.sourceType in ['pdf_drive', 'youtube_video', 'youtube_playlist', 'youtube_channel', 'website', 'manual_note']
+        && data.sourceName is string && data.sourceName.size() <= 200
+        && data.pdfCode is string && data.pdfCode.size() <= 40
+        && data.pageNumber is int && data.pageNumber >= 0
+        && data.questionNumber is string && data.questionNumber.size() <= 32
+        && data.title is string && data.title.size() <= 240
+        && data.url is string && data.url.size() <= 1200
+        && data.subject is string && data.subject.size() <= 120
+        && data.className is string && data.className.size() <= 80
+        && data.chapter is string && data.chapter.size() <= 160
+        && data.chunkText is string && data.chunkText.size() >= 1 && data.chunkText.size() <= 16000
+        && data.keywords is list && data.keywords.size() <= 32
+        && data.vector is list && data.vector.size() <= 64
+        && data.priority is int && data.priority >= 0 && data.priority <= 1000
+        && data.active is bool
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiConversation(data) {
+      return data.keys().hasAll([
+          'studentUid', 'title', 'language', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'studentUid', 'title', 'language', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.studentUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.language is string && data.language in ['bn', 'en']
+        && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300
+        && data.messageCount is int && data.messageCount >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiMessage(data) {
+      return data.keys().hasAll([
+          'conversationId', 'studentUid', 'role', 'rawContent',
+          'citationsJson', 'modelUsed', 'hasAttachment', 'tokensEstimate', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'conversationId', 'studentUid', 'role', 'rawContent',
+          'citationsJson', 'modelUsed', 'hasAttachment', 'tokensEstimate', 'createdAt'
+        ])
+        && isValidId(data.conversationId)
+        && isValidId(data.studentUid)
+        && data.role is string && data.role in ['user', 'assistant']
+        && data.rawContent is string && data.rawContent.size() <= 48000
+        && data.citationsJson is string && data.citationsJson.size() <= 16000
+        && data.modelUsed is string && data.modelUsed.size() <= 80
+        && data.hasAttachment is bool
+        && data.tokensEstimate is int && data.tokensEstimate >= 0
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAiUsageLog(data) {
+      return data.keys().hasAll([
+          'studentUid', 'conversationId', 'modelName', 'promptChars', 'responseChars',
+          'tokensEstimate', 'usedFallback', 'generatedImage', 'success', 'errorMessage', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'studentUid', 'conversationId', 'modelName', 'providerLabel', 'taskType',
+          'promptChars', 'responseChars', 'inputTokens', 'outputTokens', 'latencyMs',
+          'tokensEstimate', 'usedFallback', 'generatedImage', 'success', 'errorMessage', 'createdAt'
+        ])
+        && isValidId(data.studentUid)
+        && data.conversationId is string && data.conversationId.size() <= 128
+        && data.modelName is string && data.modelName.size() <= 80
+        && (!('providerLabel' in data) || (data.providerLabel is string && data.providerLabel.size() <= 80))
+        && (!('taskType' in data) || (data.taskType is string && data.taskType.size() <= 40))
+        && data.promptChars is int && data.promptChars >= 0
+        && data.responseChars is int && data.responseChars >= 0
+        && (!('inputTokens' in data) || (data.inputTokens is int && data.inputTokens >= 0))
+        && (!('outputTokens' in data) || (data.outputTokens is int && data.outputTokens >= 0))
+        && (!('latencyMs' in data) || (data.latencyMs is int && data.latencyMs >= 0))
+        && data.tokensEstimate is int && data.tokensEstimate >= 0
+        && data.usedFallback is bool
+        && data.generatedImage is bool
+        && data.success is bool
+        && data.errorMessage is string && data.errorMessage.size() <= 400
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // Non-secret global AI configuration (API keys live exclusively in admin-only /ai_api_keys).
+    match /ai_settings/{settingId} {
+      allow get: if settingId == 'global' && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create, update: if isAdmin() && settingId == 'global' && isValidAiSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Multi-provider API key pool: strictly ADMIN-ONLY so students never see provider secrets.
+    // The Student app calls the secure backend AI router, which reads keys via Admin SDK.
+    match /ai_api_keys/{keyId} {
+      allow get: if isValidId(keyId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(keyId) && isValidAiApiKey(incoming());
+      allow update: if isAdmin()
+        && isValidId(keyId)
+        && isValidAiApiKey(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(keyId);
+    }
+
+    // Provider health & telemetry stats (written exclusively by secure backend router; admin-readable).
+    match /ai_provider_stats/{statId} {
+      allow get: if isValidId(statId) && isAdmin();
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Per-student custom AI quotas managed by Admin.
+    match /ai_student_limits/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isActiveStudent() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(uid)
+        && isValidAiStudentLimit(incoming())
+        && incoming().studentUid == uid;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Daily student AI usage counters updated atomically by backend router.
+    match /ai_student_usage/{usageId} {
+      allow get: if isValidId(usageId) && isAdmin();
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Isolated Sohocor AI study knowledge base (readable only by admins or active students; writes strictly admin-only).
+    match /ai_knowledge_sources/{sourceId} {
+      allow get: if isValidId(sourceId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin() && isValidId(sourceId) && isValidAiKnowledgeSource(incoming());
+      allow update: if isAdmin()
+        && isValidId(sourceId)
+        && isValidAiKnowledgeSource(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    match /ai_source_instructions/{sourceId} {
+      allow get: if isValidId(sourceId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create, update: if isAdmin()
+        && isValidId(sourceId)
+        && isValidAiSourceInstruction(incoming(), sourceId);
+      allow delete: if isAdmin() && isValidId(sourceId);
+    }
+
+    match /ai_pdf_documents/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create: if isAdmin() && isValidId(docId) && isValidAiPdfDocument(incoming());
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && isValidAiPdfDocument(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /ai_pdf_pages/{pageId} {
+      allow get: if isValidId(pageId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create, update: if isAdmin() && isValidId(pageId) && isValidAiPdfPage(incoming());
+      allow delete: if isAdmin() && isValidId(pageId);
+    }
+
+    match /ai_questions/{questionId} {
+      allow get: if isValidId(questionId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create, update: if isAdmin() && isValidId(questionId) && isValidAiQuestion(incoming());
+      allow delete: if isAdmin() && isValidId(questionId);
+    }
+
+    match /ai_embeddings/{chunkId} {
+      allow get: if isValidId(chunkId) && (isAdmin() || isActiveStudent());
+      allow list: if isAdmin() || isActiveStudent();
+      allow create, update: if isAdmin() && isValidId(chunkId) && isValidAiEmbedding(incoming());
+      allow delete: if isAdmin() && isValidId(chunkId);
+    }
+
+    match /ai_conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && (
+        isAdmin() || (isActiveStudent() && existing().studentUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isActiveStudent() && resource.data.studentUid == request.auth.uid);
+      allow create: if isActiveStudent()
+        && isValidId(conversationId)
+        && isValidAiConversation(incoming())
+        && incoming().studentUid == request.auth.uid;
+      allow update: if isActiveStudent()
+        && isValidId(conversationId)
+        && isValidAiConversation(incoming())
+        && existing().studentUid == request.auth.uid
+        && incoming().studentUid == existing().studentUid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(conversationId) && (
+        isAdmin() || (isActiveStudent() && existing().studentUid == request.auth.uid)
+      );
+    }
+
+    match /ai_messages/{messageId} {
+      allow get: if isValidId(messageId) && (
+        isAdmin() || (isActiveStudent() && existing().studentUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isActiveStudent() && resource.data.studentUid == request.auth.uid);
+      allow create: if isActiveStudent()
+        && isValidId(messageId)
+        && isValidAiMessage(incoming())
+        && incoming().studentUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (
+        isAdmin() || (isActiveStudent() && existing().studentUid == request.auth.uid)
+      );
+    }
+
+    match /ai_usage_logs/{logId} {
+      allow get: if isValidId(logId) && (
+        isAdmin() || (isActiveStudent() && existing().studentUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isActiveStudent() && resource.data.studentUid == request.auth.uid);
+      allow create: if isActiveStudent()
+        && isValidId(logId)
+        && isValidAiUsageLog(incoming())
+        && incoming().studentUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+  }
+}
